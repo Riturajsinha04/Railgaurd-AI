@@ -1,229 +1,107 @@
 import React, { useState, useEffect } from 'react';
-import LandingPage from './components/LandingPage';
-import ControlCenter from './components/ControlCenter';
-import PassengerApp from './components/PassengerApp';
-import StaffRoom from './components/StaffRoom';
-import SandboxFeeder from './components/SandboxFeeder';
-import { Train, PriorityAlert } from './types';
-import { INITIAL_TRAINS, INITIAL_ALERTS, INITIAL_CHAT } from './data';
+import { ControlPanel } from './components/ControlPanel';
+import { SchematicTrackMap } from './components/SchematicTrackMap';
+import { Scoreboard } from './components/Scoreboard';
+import { TrainInspector } from './components/TrainInspector';
+import { 
+  INITIAL_TRAINS, 
+  SIMULATION_STEPS, 
+  TrainState 
+} from './data/simulationState';
+import { ShieldCheck, Layers, Activity } from 'lucide-react';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<'landing' | 'control-center' | 'passenger-app' | 'staff-ai'>('landing');
-  const [trains, setTrains] = useState<Train[]>(INITIAL_TRAINS);
-  const [alerts, setAlerts] = useState<PriorityAlert[]>(INITIAL_ALERTS);
+export const App: React.FC = () => {
+  const [mode, setMode] = useState<'legacy' | 'ai'>('ai');
+  const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
 
-  // Sync state functions
-  const fetchTrains = async () => {
-    try {
-      const res = await fetch('/api/trains');
-      if (res.ok) {
-        const data = await res.json();
-        setTrains(data);
-      }
-    } catch (err) {
-      console.warn("Express API offline, operating with in-memory offline state.");
-    }
-  };
+  const currentStep = SIMULATION_STEPS[currentStepIndex];
 
-  const fetchAlerts = async () => {
-    try {
-      const res = await fetch('/api/alerts');
-      if (res.ok) {
-        const data = await res.json();
-        setAlerts(data);
-      }
-    } catch (err) {
-      console.warn("Express API offline, operating with in-memory offline state.");
-    }
-  };
+  // Derive active train states for current step and current mode
+  const activeTrains: TrainState[] = INITIAL_TRAINS.map((baseTrain) => {
+    const stepOverrides = currentStep.trains[mode][baseTrain.id] || {};
+    return {
+      ...baseTrain,
+      ...stepOverrides
+    };
+  });
 
-  const handleReroute = async (trainId: string) => {
-    try {
-      const res = await fetch(`/api/trains/${trainId}/reroute`, { method: 'POST' });
-      const data = await res.json();
-      console.log(data.message);
-      fetchTrains();
-      fetchAlerts();
-    } catch (err) {
-      // Local fallback modifier
-      setTrains(prev => prev.map(t => {
-        if (t.id === trainId) {
-          return {
-            ...t,
-            status: 'Optimal',
-            safetyAlert: 'Clear',
-            riskScore: Math.max(2, Math.floor(t.riskScore / 5)),
-            activeFaults: 0,
-            delayMinutes: Math.max(0, t.delayMinutes - 10)
-          };
-        }
-        return t;
-      }));
-      setAlerts(prev => prev.filter(a => a.associatedTrainId !== trainId));
-    }
-  };
+  const selectedTrain = selectedTrainId 
+    ? activeTrains.find((t) => t.id === selectedTrainId) || null 
+    : null;
 
-  const handleEmergencyHalt = async (trainId: string) => {
-    try {
-      const res = await fetch(`/api/trains/${trainId}/emergency`, { method: 'POST' });
-      const data = await res.json();
-      console.log(data.message);
-      fetchTrains();
-      fetchAlerts();
-    } catch (err) {
-      // Local fallback modifier
-      setTrains(prev => prev.map(t => {
-        if (t.id === trainId) {
-          return {
-            ...t,
-            currentSpeed: 0,
-            status: 'Critical',
-            safetyAlert: 'Critical',
-            riskScore: 98,
-            activeFaults: t.activeFaults + 1
-          };
-        }
-        return t;
-      }));
-      setAlerts(prev => [
-        {
-          id: `alert-${Date.now()}`,
-          type: 'engineering',
-          title: `EMERGENCYHALT: ${trainId}`,
-          description: `Manual Emergency halt triggered locally for track safety.`,
-          criticality: 'High',
-          associatedTrainId: trainId
-        },
-        ...prev
-      ]);
-    }
-  };
-
-  const handleEmergencyHaltAll = async () => {
-    try {
-      const res = await fetch('/api/emergency-halt-all', { method: 'POST' });
-      const data = await res.json();
-      console.log(data.message);
-      fetchTrains();
-      fetchAlerts();
-    } catch (err) {
-      // Local fallback components
-      setTrains(prev => prev.map(t => ({
-        ...t,
-        currentSpeed: 0,
-        status: 'Critical',
-        safetyAlert: 'Critical',
-        riskScore: 99
-      })));
-      setAlerts(prev => [
-        {
-          id: `alert-${Date.now()}`,
-          type: 'engineering',
-          title: "GLOBAL EMERGENCY SHUTDOWN",
-          description: "System-wide automated halts deployed locally. All transit stopped.",
-          criticality: 'High'
-        },
-        ...prev
-      ]);
-    }
-  };
-
-  const handleDismissAlert = async (alertId: string) => {
-    try {
-      const res = await fetch(`/api/alerts/${alertId}/dismiss`, { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        setAlerts(data.alerts);
-      }
-    } catch (err) {
-      setAlerts(prev => prev.filter(a => a.id !== alertId));
-    }
-  };
-
-  const handleUpdateTrain = async (trainId: string, updatedFields: Partial<Train>) => {
-    try {
-      const res = await fetch(`/api/trains/${trainId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedFields)
-      });
-      if (res.ok) {
-        fetchTrains();
-      }
-    } catch (err) {
-      setTrains(prev => prev.map(t => {
-        if (t.id === trainId) {
-          const newTrain = { ...t, ...updatedFields };
-          if (updatedFields.crowdPercent !== undefined) {
-            newTrain.crowdLevel = updatedFields.crowdPercent > 70 ? "High" : updatedFields.crowdPercent > 35 ? "Medium" : "Low";
-            newTrain.carCrowds = Array.from({ length: 8 }, () => Math.floor(Math.random() * (updatedFields.crowdPercent || 50)));
-          }
-          return newTrain;
-        }
-        return t;
-      }));
-    }
-  };
-
-  // Poll state parameters every 5 seconds to animate train positions
+  // Auto-play timer
   useEffect(() => {
-    fetchTrains();
-    fetchAlerts();
-    const interval = setInterval(() => {
-      fetchTrains();
-      fetchAlerts();
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
+    let interval: any = null;
+    if (isPlaying) {
+      interval = setInterval(() => {
+        setCurrentStepIndex((prev) => {
+          if (prev >= SIMULATION_STEPS.length - 1) {
+            setIsPlaying(false);
+            return prev;
+          }
+          return prev + 1;
+        });
+      }, 3500);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isPlaying]);
 
   return (
-    <div className="w-full min-h-screen bg-neutral-950 font-sans antialiased text-white selection:bg-teal-500 selection:text-black">
-      {activeTab === 'landing' && (
-        <LandingPage 
-          onNavigate={setActiveTab} 
-          trainCount={trains.length} 
-          alertCount={alerts.length} 
-        />
-      )}
-
-      {activeTab === 'control-center' && (
-        <ControlCenter 
-          trains={trains} 
-          alerts={alerts} 
-          onBack={() => setActiveTab('landing')} 
-          onReroute={handleReroute}
-          onEmergencyHalt={handleEmergencyHalt}
-          onEmergencyHaltAll={handleEmergencyHaltAll}
-          onDismissAlert={handleDismissAlert}
-          onUpdateTrain={handleUpdateTrain}
-        />
-      )}
-
-      {activeTab === 'passenger-app' && (
-        <PassengerApp 
-          trains={trains} 
-          onBack={() => setActiveTab('landing')} 
-        />
-      )}
-
-      {activeTab === 'staff-ai' && (
-        <StaffRoom 
-          trains={trains} 
-          initialChat={INITIAL_CHAT} 
-          onBack={() => setActiveTab('landing')} 
-          onReroute={handleReroute}
-        />
-      )}
-
-      {/* Interactive Telemetry & Alert Sandbox Data Feeder */}
-      <SandboxFeeder 
-        trains={trains} 
-        alerts={alerts} 
-        onRefresh={() => {
-          fetchTrains();
-          fetchAlerts();
-        }} 
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between selection:bg-emerald-500/30 selection:text-emerald-200">
+      
+      {/* Top Fixed Control Panel */}
+      <ControlPanel
+        mode={mode}
+        setMode={setMode}
+        currentStepIndex={currentStepIndex}
+        setCurrentStepIndex={setCurrentStepIndex}
+        isPlaying={isPlaying}
+        setIsPlaying={setIsPlaying}
       />
+
+      {/* Main Simulation Viewport */}
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 flex flex-col gap-6">
+        {/* Center Linear Schematic Track Diagram */}
+        <SchematicTrackMap
+          mode={mode}
+          trains={activeTrains}
+          selectedTrainId={selectedTrainId}
+          onSelectTrain={(id) => setSelectedTrainId(id === selectedTrainId ? null : id)}
+          stepNumber={currentStep.step}
+          currentStep={currentStep}
+        />
+
+        {/* Bottom Metrics Scoreboard & Train Impact Breakdown */}
+        <Scoreboard
+          mode={mode}
+          setMode={setMode}
+          currentStep={currentStep}
+        />
+
+      </main>
+
+      {/* Train Telemetry Inspector Drawer */}
+      <TrainInspector
+        train={selectedTrain}
+        onClose={() => setSelectedTrainId(null)}
+      />
+
+      {/* Footer */}
+      <footer className="bg-slate-950 border-t border-slate-900 py-4 px-6 text-center text-xs text-slate-500 font-mono flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-500" />
+          <span>RailGuard AI Platform • 100km Ambala-Kurukshetra-Panipat Sector</span>
+        </div>
+        <div>
+          <span>Deterministic Algorithmic Safety Engine & Decision Support</span>
+        </div>
+      </footer>
     </div>
   );
-}
+};
+
+export default App;

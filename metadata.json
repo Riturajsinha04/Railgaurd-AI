@@ -1,6 +1,0 @@
-{
-  "name": "RailGuard AI",
-  "description": "Agentic railway safety, delay prediction, and passenger intelligence platform.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

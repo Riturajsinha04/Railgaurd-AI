@@ -1,1 +1,860 @@
-@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700;800&display=swap');
+
+:root {
+  /* Diadora Bright Delivery */
+  --volt-yellow: #FAED26;
+  --bg-dark: #2D2333;
+  --bg-deep: #211926;
+  --surface-panel: rgba(70, 52, 78, 0.72);
+  --surface-elevated: #5A5560;
+  --fog-grey: #9D8D8F;
+  --clay-warm: #9B786F;
+  --clay-bright: #D48B70;
+  --signal-red: #FF2E4D;
+  --signal-green: #00F59B;
+
+  --bg-surface: var(--surface-panel);
+  --border-glass: rgba(157, 141, 143, 0.25);
+  --accent-teal: var(--volt-yellow);
+  --accent-cyan: var(--volt-yellow);
+  --signal-amber: var(--clay-bright);
+  --signal-crimson: var(--signal-red);
+
+  /* Aliased Semantic System Tokens */
+  --bg-void: var(--bg-deep);
+  --bg-deep-void: var(--bg-deep);
+  --panel-bg: var(--bg-surface);
+  --panel-border: var(--border-glass);
+  --surface-card: var(--bg-surface);
+  --line: var(--border-glass);
+  --border-subtle: var(--border-glass);
+
+  --glow-cyan: var(--accent-cyan);
+  --glow-emerald: var(--signal-green);
+  --glow-mint: var(--accent-teal);
+  --glow-crimson: var(--signal-crimson);
+  --glow-amber: var(--signal-amber);
+
+  /* Typography Colors */
+  --text-primary: #F8F9FA;
+  --text-secondary: #C7BEC0;
+  --text-muted: var(--fog-grey);
+
+  /* Glow Shadows */
+  --mint-glow-shadow: 0 0 30px rgba(0, 245, 155, 0.35);
+  --cyan-glow-shadow: 0 0 30px rgba(250, 237, 38, 0.36);
+  --green-glow-shadow: 0 0 30px rgba(0, 245, 155, 0.40);
+  --crimson-glow-shadow: 0 0 30px rgba(255, 46, 77, 0.45);
+  --amber-glow-shadow: 0 0 30px rgba(212, 139, 112, 0.30);
+
+  /* Fonts */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: 'Space Grotesk', 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  /* Split-Flap Matrix Colors */
+  --flap-bg-top: #46344E;
+  --flap-bg-bottom: #2D2333;
+  --flap-hinge: rgba(157, 141, 143, 0.25);
+
+  --focus-ring: 0 0 0 3px rgba(250, 237, 38, 0.42);
+}
+
+/* =========================================================================
+   BASE RESETS & DEFAULTS
+   ========================================================================= */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background-color: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% -10%, rgba(90, 85, 96, 0.52), transparent 32rem),
+    radial-gradient(circle at 90% 12%, rgba(155, 120, 111, 0.16), transparent 30rem),
+    var(--bg-deep);
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  line-height: 1.55;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--text-primary);
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.font-mono-code, .font-mono-tech {
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: 0.08em;
+}
+
+.font-heading {
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+/* =========================================================================
+   FROSTED GLASS PANELS & CARDS
+   ========================================================================= */
+.glass-panel {
+  background: var(--bg-surface);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(10, 5, 15, 0.58);
+  transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-panel:hover {
+  border-color: rgba(250, 237, 38, 0.40);
+  box-shadow: 0 20px 46px rgba(10, 5, 15, 0.70);
+}
+
+.glow-green, .glow-emerald {
+  box-shadow: var(--mint-glow-shadow);
+}
+
+.glow-crimson {
+  box-shadow: var(--crimson-glow-shadow);
+}
+
+.glow-text-mint, .glow-text-emerald, .glow-text-green {
+  color: var(--signal-green);
+  text-shadow: none;
+}
+
+.glow-text-cyan {
+  color: var(--accent-cyan);
+  text-shadow: none;
+}
+
+.glow-text-crimson {
+  color: var(--signal-crimson);
+  text-shadow: none;
+}
+
+.glow-text-amber {
+  color: var(--signal-amber);
+  text-shadow: none;
+}
+
+/* =========================================================================
+   ZERO-COLLISION LAYOUT GEOMETRY & PADDING FLOORS
+   ========================================================================= */
+.ops-container {
+  min-height: 100vh;
+  position: relative;
+  z-index: 10;
+}
+
+.pt-24 {
+  padding-top: 96px;
+}
+
+.pb-28 {
+  padding-bottom: 112px;
+}
+
+.operational-route-shell {
+  width: min(100%, 1152px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 96px 24px 112px;
+  position: relative;
+  z-index: 10;
+}
+
+.diadora-panel {
+  background: var(--surface-panel);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-glass);
+  box-shadow: 0 16px 40px rgba(10, 5, 15, 0.7);
+}
+
+.diadora-panel:hover {
+  border-color: rgba(250, 237, 38, 0.4);
+}
+
+.glow-volt {
+  box-shadow: 0 0 30px rgba(250, 237, 38, 0.45);
+}
+
+.app-page-wrapper {
+  padding: 0;
+  max-width: none;
+  margin: 0;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* =========================================================================
+   HEADER & NAVIGATION
+   ========================================================================= */
+.spatial-header-wrapper {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  width: min(calc(100% - 40px), 1440px);
+  z-index: 100;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.spatial-header {
+  pointer-events: auto;
+  background: rgba(45, 35, 51, 0.86);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-glass);
+  border-radius: 16px;
+  padding: 12px 20px;
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) auto minmax(150px, 1fr);
+  align-items: center;
+  gap: 24px;
+  box-shadow: 0 12px 35px rgba(10, 5, 15, 0.55);
+}
+
+.spatial-brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-decoration: none;
+  min-width: max-content;
+}
+
+.brand-badge {
+  background: linear-gradient(135deg, var(--accent-teal), var(--accent-cyan));
+  color: var(--bg-deep);
+  border-radius: 8px;
+  padding: 3px 8px;
+  font: 800 0.68rem 'IBM Plex Mono', monospace;
+  letter-spacing: 0.08em;
+}
+
+.brand-title {
+  font-weight: 800;
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.spatial-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: center;
+}
+
+.spatial-nav-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 8px 11px;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.spatial-nav-link:hover {
+  color: var(--volt-yellow);
+  background: rgba(250, 237, 38, 0.08);
+  border-color: rgba(250, 237, 38, 0.18);
+}
+
+.spatial-nav-link.active {
+  color: var(--volt-yellow);
+  background: rgba(250, 237, 38, 0.12);
+  border-color: rgba(250, 237, 38, 0.30);
+  font-weight: 600;
+}
+
+.header-timestamp {
+  padding-left: 14px;
+  border-left: 1px solid var(--border-glass);
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  justify-self: end;
+}
+
+/* =========================================================================
+   LANDING STORY LAYER — GUARANTEED CLEAR OF FIXED HEADER
+   ========================================================================= */
+.story {
+  position: absolute;
+  z-index: 5;
+  color: var(--text-primary);
+}
+
+.story-hero {
+  top: clamp(148px, 22vh, 230px);
+  left: clamp(24px, 6vw, 116px);
+  width: min(760px, calc(100% - 48px));
+}
+
+.story-hero h1 {
+  margin-top: 12px;
+  font-size: clamp(2.8rem, 6vw, 5.75rem);
+  line-height: 0.93;
+}
+
+.story-hero p,
+.story-cta p {
+  margin-top: 18px;
+  color: var(--text-secondary);
+  font-size: clamp(1rem, 1.55vw, 1.28rem);
+}
+
+.story-kicker,
+.scroll-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--volt-yellow);
+  font-size: 0.74rem;
+  letter-spacing: 0.10em;
+}
+
+.scroll-hint {
+  margin-top: 26px;
+  color: var(--text-muted);
+}
+
+.story-left {
+  top: 24%;
+  left: clamp(24px, 7vw, 130px);
+}
+
+.story-right {
+  top: 26%;
+  right: clamp(24px, 7vw, 130px);
+}
+
+.story-cta {
+  top: 50%;
+  left: 50%;
+  width: min(720px, calc(100% - 48px));
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+/* Status Pill */
+.status-indicator-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: rgba(250, 237, 38, 0.10);
+  border: 1px solid var(--volt-yellow);
+  color: var(--volt-yellow);
+  font: 600 0.72rem 'IBM Plex Mono', monospace;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.status-indicator-pill .hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--signal-green);
+  box-shadow: 0 0 10px var(--signal-green);
+  display: inline-block;
+  animation: hud-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes hud-ping {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 245, 155, 0.70); }
+  70% { transform: scale(1.15); box-shadow: 0 0 0 6px rgba(0, 245, 155, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 245, 155, 0); }
+}
+
+/* =========================================================================
+   FLOATING TELEMETRY HUD & FIXED BOTTOM BAR
+   ========================================================================= */
+.telemetry-hud-container {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.hud-glass-pill {
+  position: absolute;
+  padding: 10px 14px;
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  background: rgba(45, 35, 51, 0.84);
+  box-shadow: 0 12px 30px rgba(10, 5, 15, 0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  pointer-events: auto;
+}
+
+.hud-top-left {
+  top: 86px;
+  left: 24px;
+}
+
+.hud-top-right {
+  top: 86px;
+  right: 24px;
+}
+
+.hud-metric-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 0.75rem;
+  margin-bottom: 4px;
+}
+
+.hud-metric-row:last-child {
+  margin-bottom: 0;
+}
+
+.hud-label {
+  font: 600 0.65rem 'IBM Plex Mono', monospace;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+.hud-value {
+  font-weight: 700;
+  color: #FFF;
+}
+
+/* Fixed Bottom Ticker (Reserved Safe Clearance) */
+.hud-bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 52px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 24px;
+  background: rgba(45, 35, 51, 0.94);
+  border-top: 1px solid var(--border-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  pointer-events: auto;
+}
+
+.hud-telemetry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--border-glass);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* =========================================================================
+   FORM CONTROLS & BUTTONS
+   ========================================================================= */
+.form-input-spatial {
+  width: 100%;
+  padding: 12px 16px;
+  background: rgba(33, 25, 38, 0.78);
+  border: 1px solid var(--border-glass);
+  border-radius: 10px;
+  color: #FFF;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.88rem;
+  transition: all 0.2s ease;
+}
+
+.form-input-spatial:focus {
+  border-color: var(--accent-cyan);
+  box-shadow: var(--focus-ring);
+  background: rgba(70, 52, 78, 0.92);
+}
+
+.btn-spatial, .btn-claim-spatial {
+  border-radius: 10px;
+  border: 1px solid transparent;
+  padding: 12px 18px;
+  font: 700 0.78rem 'IBM Plex Mono', monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-spatial:hover, .btn-claim-spatial:hover {
+  transform: translateY(-2px);
+}
+
+.btn-spatial:active, .btn-claim-spatial:active {
+  transform: translateY(0);
+}
+
+.btn-spatial:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-spatial-mint, .btn-claim-spatial {
+  background: var(--volt-yellow);
+  color: var(--bg-deep);
+  border-color: transparent;
+}
+
+.btn-spatial-mint:hover, .btn-claim-spatial:hover {
+  background: #FFF44B;
+  border-color: transparent;
+  box-shadow: var(--mint-glow-shadow);
+}
+
+.btn-spatial-cyan {
+  background: rgba(250, 237, 38, 0.10);
+  color: var(--volt-yellow);
+  border-color: rgba(250, 237, 38, 0.38);
+}
+
+.btn-spatial-cyan:hover {
+  background: rgba(250, 237, 38, 0.18);
+  border-color: var(--volt-yellow);
+  box-shadow: var(--cyan-glow-shadow);
+}
+
+.btn-spatial-crimson {
+  background: rgba(255, 46, 77, 0.12);
+  color: #FF97A8;
+  border-color: rgba(255, 46, 77, 0.45);
+}
+
+.btn-spatial-crimson:hover {
+  background: rgba(255, 46, 77, 0.22);
+  border-color: var(--signal-crimson);
+  box-shadow: var(--crimson-glow-shadow);
+  color: #FFF;
+}
+
+/* =========================================================================
+   STATUS BADGES
+   ========================================================================= */
+.status-badge-spatial {
+  font: 700 0.68rem 'IBM Plex Mono', monospace;
+  letter-spacing: 0.06em;
+  padding: 4px 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.status-badge-spatial.empty {
+  background: rgba(157, 141, 143, 0.15);
+  color: var(--text-muted);
+  border: 1px solid var(--border-glass);
+}
+
+.status-badge-spatial.claimed {
+  background: rgba(0, 245, 155, 0.12);
+  color: var(--signal-green);
+  border: 1px solid rgba(0, 245, 155, 0.32);
+}
+
+.status-badge-spatial.sos {
+  background: rgba(255, 46, 77, 0.12);
+  color: #FF97A8;
+  border: 1px solid var(--signal-crimson);
+  box-shadow: var(--crimson-glow-shadow);
+  animation: sos-pulse-anim 1.6s ease-in-out infinite;
+}
+
+/* LED-like operational indicators for active signal and emergency states. */
+.pulse-glow.claimed {
+  animation: pulse-glow-green 1.8s ease-in-out infinite;
+}
+
+.pulse-glow.sos {
+  animation: pulse-glow-red 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse-glow-green {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 6px rgba(0, 245, 155, 0.35); }
+  50% { filter: brightness(1.25); box-shadow: 0 0 18px rgba(0, 245, 155, 0.78); }
+}
+
+@keyframes pulse-glow-red {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 7px rgba(255, 46, 77, 0.42); }
+  50% { filter: brightness(1.3); box-shadow: 0 0 20px rgba(255, 46, 77, 0.88); }
+}
+
+.occ-active-console {
+  box-shadow: 0 0 15px rgba(255, 255, 0, 0.1), 0 16px 40px rgba(10, 5, 15, 0.58);
+}
+
+@keyframes sos-pulse-anim {
+  0% { box-shadow: 0 0 0 0 rgba(255, 59, 86, 0.6); }
+  70% { box-shadow: 0 0 0 8px rgba(255, 59, 86, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 59, 86, 0); }
+}
+
+/* =========================================================================
+   SPLIT-FLAP MATRIX CARDS (TT DASHBOARD)
+   ========================================================================= */
+.split-flap-spatial-card {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-glass);
+  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.2, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+  box-shadow: 0 10px 25px rgba(10, 5, 15, 0.42);
+}
+
+.split-flap-spatial-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(250, 237, 38, 0.40);
+  box-shadow: 0 16px 35px rgba(10, 5, 15, 0.62);
+}
+
+.split-flap-spatial-card.status-claimed {
+  border-color: rgba(0, 245, 155, 0.32);
+}
+
+.split-flap-spatial-card.status-sos {
+  border-color: var(--signal-crimson);
+  box-shadow: var(--crimson-glow-shadow);
+  animation: sos-breathe 2.2s ease-in-out infinite;
+}
+
+.flap-top-leaf {
+  padding: 16px 20px;
+  background: var(--flap-bg-top);
+}
+
+.flap-bottom-leaf {
+  padding: 14px 20px;
+  background: var(--flap-bg-bottom);
+  border-top: 1px solid var(--flap-hinge);
+}
+
+.flap-animating {
+  animation: flap-settle 0.45s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+@keyframes flap-settle {
+  0% { transform: rotateX(-16deg) translateY(-6px); opacity: 0.6; }
+  100% { transform: none; opacity: 1; }
+}
+
+@keyframes sos-breathe {
+  0%, 100% { border-color: rgba(255, 59, 86, 0.7); box-shadow: 0 0 15px rgba(255, 59, 86, 0.3); }
+  50% { border-color: #FF3B56; box-shadow: 0 0 35px rgba(255, 59, 86, 0.65); }
+}
+
+/* =========================================================================
+   PILOT HUD OPTICAL BEACON & TELEX
+   ========================================================================= */
+.signal-beacon-glass {
+  border-radius: 18px;
+  padding: 36px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-glass);
+}
+
+.lamp-bezel-spatial {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: var(--bg-deep);
+  border: 6px solid var(--surface-elevated);
+  display: grid;
+  place-items: center;
+  margin-bottom: 22px;
+  transition: all 0.3s ease;
+}
+
+.lamp-lens-spatial {
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+.signal-state-GREEN .lamp-bezel-spatial {
+  border-color: rgba(0, 245, 155, 0.64);
+  box-shadow: 0 0 35px rgba(0, 245, 155, 0.24), inset 0 0 20px rgba(0, 245, 155, 0.16);
+}
+
+.signal-state-GREEN .lamp-lens-spatial {
+  background: radial-gradient(circle at 35% 35%, #BFFFE2, #00F59B 55%, #087C56);
+  box-shadow: 0 0 30px rgba(0, 245, 155, 0.62);
+}
+
+.signal-state-RED .lamp-bezel-spatial {
+  border-color: rgba(255, 59, 86, 0.7);
+  box-shadow: 0 0 45px rgba(255, 59, 86, 0.45), inset 0 0 25px rgba(255, 59, 86, 0.3);
+}
+
+.signal-state-RED .lamp-lens-spatial {
+  background: radial-gradient(circle at 35% 35%, #FECDD3, #FF3B56 56%, #881337);
+  box-shadow: 0 0 40px rgba(255, 59, 86, 0.8);
+  animation: signal-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes signal-breathe {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.03); filter: brightness(1.2); }
+}
+
+.signal-aspect-title {
+  font-size: clamp(2rem, 4vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+
+.typewriter-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 1.1em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  background: var(--signal-green);
+  animation: cursor-blink 0.8s step-end infinite;
+}
+
+@keyframes cursor-blink {
+  50% { opacity: 0; }
+}
+
+/* =========================================================================
+   SCROLLBAR & MEDIA QUERIES
+   ========================================================================= */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-deep);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--clay-warm);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-cyan);
+}
+
+@media (max-width: 768px) {
+  .spatial-header-wrapper {
+    top: 8px;
+    width: calc(100% - 20px);
+  }
+  .spatial-header {
+    padding: 8px 12px;
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+  }
+  .brand-badge {
+    display: none;
+  }
+  .header-timestamp,
+  .status-indicator-pill {
+    display: none;
+  }
+  .spatial-nav-link span:not(:first-child) {
+    display: none;
+  }
+  .spatial-nav-link {
+    padding: 6px 10px;
+    font-size: 1rem;
+  }
+  .spatial-nav {
+    justify-content: flex-end;
+  }
+  .story-hero {
+    top: 112px;
+    left: 24px;
+  }
+  .story-left,
+  .story-right {
+    left: 16px;
+    right: 16px;
+  }
+  .hud-top-left, .hud-top-right {
+    display: none;
+  }
+  .hud-bottom-bar {
+    padding: 0 12px;
+    font-size: 0.72rem;
+  }
+  .hide-mobile {
+    display: none !important;
+  }
+  .app-page-wrapper {
+    padding-top: 80px;
+    padding-bottom: 96px;
+  }
+  .operational-route-shell {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

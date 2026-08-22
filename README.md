@@ -1,20 +1,17 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# RailGuard AI — 100 km Triage Engine
 
-# Run and deploy your AI Studio app
+Backend MVP for the AI & Algorithms Lead: deterministic shared-track conflict detection with real-time Socket.IO updates and optional Gemini operator triage.
 
-This contains everything you need to run your app locally.
+## Run
 
-View your app in AI Studio: https://ai.studio/apps/59ebf67a-2012-4fba-a8a5-9c6ffd7721e8
+```bash
+npm install
+cp .env.example .env
+npm run dev
+```
 
-## Run Locally
+Endpoints: `GET /api/sector`, `GET /api/conflicts`, `GET /api/dispatch-comparison`, `POST /api/triage`, and `POST /api/trains/:id/delay` with `{ "delayMinutes": 12 }`.
 
-**Prerequisites:**  Node.js
+`GET /api/dispatch-comparison` gives the frontend a deterministic Legacy Manual vs AI-Optimized scenario: `57` cumulative legacy delay minutes, `41` minutes saved, and a `72%` efficiency gain. It is a transparent hackathon simulation, not movement authority.
 
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+`POST /api/triage` is deliberately non-authoritative. It sends the fixed JSON state and deterministic conflict results to Gemini with a JSON schema, and falls back to deterministic advice if an API key is not configured or Gemini is unavailable. Connected dashboards receive `sector:update` after a delay change.
