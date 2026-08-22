@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "dev:triage": "node --watch src/server.js",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
+    "start:triage": "node src/server.js",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:triage": "node --test"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -22,6 +25,8 @@
     "express": "^4.21.2",
     "dotenv": "^17.2.3",
     "motion": "^12.23.24"
+    ,"cors": "^2.8.5"
+    ,"socket.io": "^4.8.1"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
@@ -31,6 +36,7 @@
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.3",
-    "@types/express": "^4.17.21"
+    "@types/express": "^4.17.21",
+    "socket.io-client": "^4.8.3"
   }
 }
