@@ -84,55 +84,7 @@ export default function OCCDashboard() {
       requestId
     });
 
-    // Fallback simulation in case offline demo mode
-    setTimeout(() => {
-      if (!warningData && delayMins > 20) {
-        const excess = delayMins - 20;
-        const penalty = excess * 5000;
-        const demoWarning = {
-          requestId,
-          warning: `CRITICAL SLA BREACH: ${selectedTrain} holds high-priority cold chain pharmaceuticals for Apollo Pharma. Requested delay of ${delayMins} mins exceeds maximum contractual limit of 20 mins by ${excess} mins.`,
-          exposed_state: {
-            operator_action: {
-              trainId: selectedTrain,
-              requested_delay_mins: delayMins,
-              timestamp: new Date().toLocaleTimeString()
-            },
-            recorded_context: {
-              client: "Apollo Pharma",
-              cargo: "Temperature-Controlled Vaccines & Insulin",
-              max_acceptable_delay_mins: 20,
-              penalty_per_min: 5000
-            },
-            arbitration_result: {
-              verdict: "BLOCKED_SLA_BREACH",
-              max_allowed_delay_mins: 20,
-              excess_mins: excess,
-              calculated_penalty_inr: penalty,
-              penalty_formatted: `₹${penalty.toLocaleString("en-IN")}`
-            }
-          }
-        };
-        setWarningData(demoWarning);
-        setModalOpen(true);
-        setIsProcessing(false);
-
-        // Auto-populate AI Resolution
-        setTimeout(() => {
-          setAiResolution({
-            resolution: `AI Routing Alternative: Divert ${selectedTrain} via Loop Line 4 (Mathura Bypass). Estimated added transit: 12 min. SLA preserved within 20 min window. No financial penalty incurred. Route approved by Freight Corridor OCC.`,
-            suggested_route: {
-              via: "Loop Line 4 — Mathura Bypass",
-              added_transit_mins: 12,
-              sla_preserved: true,
-              penalty_incurred: 0
-            },
-            source: "railguard-ai"
-          });
-        }, 1200);
-      }
-    }, 500);
-  }, [selectedTrain, delayMins, warningData]);
+  }, [selectedTrain, delayMins]);
 
   const closeModal = () => {
     setModalOpen(false);

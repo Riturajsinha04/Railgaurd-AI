@@ -1,6 +1,6 @@
 import { io } from "socket.io-client";
 
-const SERVER_URL = process.env.SERVER_URL || "http://localhost:5000";
+const SERVER_URL = process.env.SERVER_URL || "http://localhost:3001";
 
 async function runTests() {
   console.log(`=== STARTING RAILGUARD AI ARCHITECTURE VERIFICATION (${SERVER_URL}) ===`);
@@ -17,7 +17,7 @@ async function runTests() {
     initialState.seats.A1 === "empty" &&
     initialState.telemetry.signalState === "GREEN"
   ) {
-    console.log("✓ TEST 1 PASSED: Initial state matches 12-seat specification exactly.");
+    console.log("✓ TEST 1 PASSED: Initial state matches the live seat schema.");
     passed++;
   } else {
     console.error("✗ TEST 1 FAILED: Unexpected state", initialState);
@@ -71,7 +71,7 @@ async function runTests() {
   const claimPromise = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("TT seat_update timeout")), 2000);
     ttSocket.on("seat_update", (data) => {
-      if (data.seatId === "A1" && data.status === "claimed" && data.passengerName === "Rahul Sharma") {
+      if (data?.A1 === "claimed") {
         clearTimeout(timer);
         resolve(data);
       }
@@ -93,7 +93,7 @@ async function runTests() {
   const sosPromise = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("TT sos timeout")), 2000);
     ttSocket.on("seat_update", (data) => {
-      if (data.seatId === "A1" && data.status === "sos") {
+      if (data?.A1 === "sos") {
         clearTimeout(timer);
         resolve(data);
       }

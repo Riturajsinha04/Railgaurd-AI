@@ -1,112 +1,36 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import socket from "../socket.js";
 
-/**
- * TelemetryHUD
- * Restricts complex floating corner cards strictly to the Landing route (`/`).
- * Mounts a universal, slim, non-colliding fixed bottom telemetry ticker across all views.
- */
 export default function TelemetryHUD() {
-  const [telemetryState, setTelemetryState] = useState({
-    speed: 78,
-    visibility: "< 45m",
-    signalState: "GREEN",
-    signal: "GREEN",
-    sector: "100KM NORTH BLOCK"
-  });
+  const [telemetry, setTelemetry] = useState({ aspect: "GREEN", speed: 75 });
 
   useEffect(() => {
-    function handleState(fullState) {
-      if (fullState && fullState.telemetry) {
-        setTelemetryState((prev) => ({
-          ...prev,
-          ...fullState.telemetry,
-          signalState: fullState.telemetry.signalState || fullState.telemetry.signal || "GREEN"
-        }));
-      }
-    }
-    function handleTelemetry(data) {
-      if (data) {
-        setTelemetryState((prev) => ({
-          ...prev,
-          ...data,
-          signalState: data.signalState || data.signal || prev.signalState
-        }));
-      }
-    }
-    function handleGlobalTelemetry({ aspect, speed }) {
-      setTelemetryState((prev) => ({
-        ...prev,
-        signalState: aspect,
-        signal: aspect,
-        speed
-      }));
+    function handleGlobalTelemetry(data) {
+      if (data?.aspect && Number.isFinite(data?.speed)) setTelemetry(data);
     }
 
-    socket.on("state_update", handleState);
-    socket.on("telemetry_update", handleTelemetry);
     socket.on("global_telemetry", handleGlobalTelemetry);
-
-    return () => {
-      socket.off("state_update", handleState);
-      socket.off("telemetry_update", handleTelemetry);
-      socket.off("global_telemetry", handleGlobalTelemetry);
-    };
+    return () => socket.off("global_telemetry", handleGlobalTelemetry);
   }, []);
 
-  const isRed = (telemetryState.signalState || telemetryState.signal) === "RED";
+  const isRed = telemetry.aspect === "RED";
+  const aspectLabel = isRed ? "RED // BLOCKAGE AHEAD" : telemetry.aspect;
 
   return (
-    <>
-      {/* Universal slim bottom ticker; floating HUD cards were intentionally removed. */}
-      <footer className="hud-bottom-bar" aria-label="Live Operations Telemetry Stream">
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-          {/* Signal Aspect Pill */}
-          <div className="hud-telemetry-pill">
-            <span
-              className={`hud-dot pulse-glow ${isRed ? "sos" : "claimed"}`}
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: "50%",
-                background: isRed ? "var(--glow-crimson)" : "var(--glow-mint)",
-                boxShadow: isRed ? "0 0 10px var(--glow-crimson)" : "0 0 10px var(--glow-mint)"
-              }}
-            />
-            <span
-              className={`font-mono-tech ${isRed ? "sos" : "claimed"} pulse-glow`}
-              style={{
-                fontSize: "0.78rem",
-                color: isRed ? "var(--glow-crimson)" : "var(--glow-mint)",
-                fontWeight: 700
-              }}
-            >
-              ASPECT: {telemetryState.signalState}
-            </span>
-          </div>
-
-          {/* Speed Pill */}
-          <div className="hud-telemetry-pill">
-            <span className="font-mono-tech" style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-              SPEED: <strong style={{ color: isRed ? "var(--glow-crimson)" : "var(--glow-cyan)" }}>
-                {`${telemetryState.speed ?? 75} KM/H`}
-              </strong>
-            </span>
-          </div>
-
-          {/* Optical Visibility Pill */}
-          <div className="hud-telemetry-pill hide-mobile">
-            <span className="font-mono-tech" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              VISIBILITY: <span style={{ color: "var(--glow-amber)" }}>&lt; 45m [DENSE FOG]</span>
-            </span>
-          </div>
+    <footer className="hud-bottom-bar" aria-label="Live Operations Telemetry Stream">
+      <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+        <div className="hud-telemetry-pill">
+          <span className={`hud-dot pulse-glow ${isRed ? "sos" : "claimed"}`} style={{ width: 8, height: 8, borderRadius: "50%", background: isRed ? "var(--glow-crimson)" : "var(--glow-mint)", boxShadow: isRed ? "0 0 10px var(--glow-crimson)" : "0 0 10px var(--glow-mint)" }} />
+          <span className="font-mono-tech pulse-glow" style={{ fontSize: "0.78rem", color: isRed ? "var(--glow-crimson)" : "var(--glow-mint)", fontWeight: 700 }}>ASPECT: {aspectLabel}</span>
         </div>
-
-        {/* Brand / Relay Status */}
-        <div className="font-mono-tech hide-mobile" style={{ fontSize: "0.72rem", color: "var(--glow-cyan)", opacity: 0.9 }}>
-          ⚡ 433MHz CAB TELEMETRY // LIVE
+        <div className="hud-telemetry-pill">
+          <span className="font-mono-tech" style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>SPEED: <strong style={{ color: isRed ? "var(--glow-crimson)" : "var(--glow-cyan)" }}>{telemetry.speed} KM/H</strong></span>
         </div>
-      </footer>
-    </>
+        <div className="hud-telemetry-pill hide-mobile">
+          <span className="font-mono-tech" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>VISIBILITY: <span style={{ color: "var(--glow-amber)" }}>&lt; 45m [DENSE FOG]</span></span>
+        </div>
+      </div>
+      <div className="font-mono-tech hide-mobile" style={{ fontSize: "0.72rem", color: "var(--glow-cyan)", opacity: 0.9 }}>⚡ 433MHz CAB TELEMETRY // LIVE</div>
+    </footer>
   );
 }

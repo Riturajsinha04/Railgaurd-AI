@@ -1,23 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import socket from "../socket.js";
 
-const RED_ADVISORY = "AI REROUTE ADVICE: RED aspect confirmed ahead. Reduce to a controlled stop, hold movement authority, and accept the Loop Line 2 diversion when cleared by OCC.";
-
 function normalizeAspect(value) {
   const aspect = String(value || "").toUpperCase();
   return ["GREEN", "YELLOW", "RED"].includes(aspect) ? aspect : "GREEN";
 }
 
 export default function PilotPage() {
-  const [telemetry, setTelemetry] = useState({
-    visibility: "< 45m",
-    signalState: "GREEN",
-    signal: "GREEN",
-    sector: "100KM NORTH BLOCK",
-    zone: "Fog Zone 3 - Northern Corridor",
-    timestamp: "12:00:00"
-  });
-  const [dynamicSpeed, setDynamicSpeed] = useState(78);
+  const [telemetry, setTelemetry] = useState({ aspect: "GREEN", speed: 75 });
   const [rawAiAdvice, setRawAiAdvice] = useState("");
   const [displayedAdvice, setDisplayedAdvice] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -25,7 +15,7 @@ export default function PilotPage() {
   const [aiAdvisory, setAiAdvisory] = useState(null);
   const typewriterTimerRef = useRef(null);
 
-  const aspect = normalizeAspect(telemetry.signalState || telemetry.signal);
+  const aspect = normalizeAspect(telemetry.aspect);
   const isRed = aspect === "RED";
   const aspectColors = {
     GREEN: { main: "#42f58d", border: "#167c45", text: "LINE CLEAR" },
@@ -35,53 +25,24 @@ export default function PilotPage() {
   const aspectStyle = aspectColors[aspect];
 
   useEffect(() => {
-    function applyTelemetry(data) {
-      if (!data) return;
-      const nextAspect = normalizeAspect(data.aspect || data.signalState || data.signal);
-      setTelemetry((previous) => ({
-        ...previous,
-        ...data,
-        signalState: nextAspect,
-        signal: nextAspect
-      }));
-    }
-
-    function handleStateUpdate(fullState) {
-      applyTelemetry(fullState?.telemetry);
-    }
-
-    function handleHardwareTelemetry(data) {
-      applyTelemetry({ ...data, signalState: data?.aspect || data?.signalState || data?.signal });
-    }
-
-    function handleGlobalTelemetry({ aspect: nextAspect, speed }) {
-      applyTelemetry({ signalState: nextAspect, signal: nextAspect });
-      if (Number.isFinite(speed)) setDynamicSpeed(speed);
+    function handleGlobalTelemetry(data) {
+      if (data?.aspect && Number.isFinite(data?.speed)) {
+        setTelemetry(data);
+      }
     }
 
     function handlePilotAiAdvisory(advisory) {
       if (advisory) setAiAdvisory(advisory);
     }
 
-    socket.on("state_update", handleStateUpdate);
-    socket.on("telemetry_update", applyTelemetry);
-    socket.on("hardware_telemetry", handleHardwareTelemetry);
     socket.on("global_telemetry", handleGlobalTelemetry);
     socket.on("pilot_ai_advisory", handlePilotAiAdvisory);
 
     return () => {
-      socket.off("state_update", handleStateUpdate);
-      socket.off("telemetry_update", applyTelemetry);
-      socket.off("hardware_telemetry", handleHardwareTelemetry);
       socket.off("global_telemetry", handleGlobalTelemetry);
       socket.off("pilot_ai_advisory", handlePilotAiAdvisory);
     };
   }, []);
-
-  useEffect(() => {
-    setApprovalStatus("");
-    setAiAdvisory((previous) => isRed ? previous || { resolution: RED_ADVISORY } : null);
-  }, [isRed]);
 
   useEffect(() => {
     const advisoryText = typeof aiAdvisory === "string"
@@ -154,15 +115,15 @@ export default function PilotPage() {
             </div>
             <div className="glass-panel" style={{ padding: "14px 16px", textAlign: "left" }}>
               <span className="font-mono-tech" style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>SPEED</span>
-              <div className="font-mono-tech" style={{ fontSize: "1.4rem", fontWeight: 800, color: aspectStyle.main, marginTop: 2 }}>{dynamicSpeed} KM/H</div>
+              <div className="font-mono-tech" style={{ fontSize: "1.4rem", fontWeight: 800, color: aspectStyle.main, marginTop: 2 }}>{telemetry.speed} KM/H</div>
             </div>
             <div className="glass-panel" style={{ padding: "14px 16px", textAlign: "left" }}>
               <span className="font-mono-tech" style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>FOG VISIBILITY</span>
-              <div className="font-mono-tech glow-text-amber" style={{ fontSize: "1.1rem", fontWeight: 700, marginTop: 4 }}>{telemetry.visibility}</div>
+              <div className="font-mono-tech glow-text-amber" style={{ fontSize: "1.1rem", fontWeight: 700, marginTop: 4 }}>&lt; 45m</div>
             </div>
             <div className="glass-panel" style={{ padding: "14px 16px", textAlign: "left" }}>
               <span className="font-mono-tech" style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>BLOCK SECTOR</span>
-              <div className="font-mono-tech" style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-primary)", marginTop: 6 }}>{telemetry.sector}</div>
+              <div className="font-mono-tech" style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-primary)", marginTop: 6 }}>FOGSAFE SIG001</div>
             </div>
           </div>
         </section>
