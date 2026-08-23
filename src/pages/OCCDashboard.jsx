@@ -15,7 +15,7 @@ export default function OCCDashboard() {
   // Warning modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [warningData, setWarningData] = useState(null);
-  const [aiResolution, setAiResolution] = useState(null);
+  const [aiResponse, setAiResponse] = useState("");
   const [aiError, setAiError] = useState("");
   const activeRequestIdRef = useRef(null);
 
@@ -41,9 +41,7 @@ export default function OCCDashboard() {
     }
 
     function handleAiResolution(data) {
-      if (!isActiveResponse(data)) return;
-
-      setAiResolution(data);
+      setAiResponse(data.resolutionText);
       setAiError("");
       setIsProcessing(false);
     }
@@ -74,7 +72,7 @@ export default function OCCDashboard() {
 
     activeRequestIdRef.current = requestId;
     setWarningData(null);
-    setAiResolution(null);
+    setAiResponse("");
     setAiError("");
     setIsProcessing(true);
 
@@ -89,7 +87,7 @@ export default function OCCDashboard() {
   const closeModal = () => {
     setModalOpen(false);
     setWarningData(null);
-    setAiResolution(null);
+    setAiResponse("");
     setAiError("");
     setIsProcessing(false);
     activeRequestIdRef.current = null;
@@ -292,7 +290,7 @@ export default function OCCDashboard() {
                   )}
 
                   {/* AI Resolution Box */}
-                  {aiResolution && (
+                  {aiResponse && (
                     <div style={{
                       marginTop: 20,
                       padding: "18px 20px",
@@ -305,17 +303,12 @@ export default function OCCDashboard() {
                         <span>AI RESOLUTION STRATEGY READY</span>
                       </div>
                       <p style={{ color: "#d1fae5", fontSize: "0.9rem", lineHeight: 1.65 }}>
-                        {aiResolution.resolution}
+                        {aiResponse}
                       </p>
-                      {aiResolution.suggested_route && (
-                        <div className="font-mono-tech" style={{ marginTop: 10, fontSize: "0.75rem", color: "var(--glow-mint)" }}>
-                          VIA: {aiResolution.suggested_route.via} • +{aiResolution.suggested_route.added_transit_mins} MIN • PENALTY: ₹0
-                        </div>
-                      )}
                     </div>
                   )}
 
-                  {isProcessing && !aiResolution && (
+                  {isProcessing && !aiResponse && (
                     <div className="font-mono-tech" style={{ marginTop: 20, color: "var(--glow-cyan)", fontSize: "0.8rem", display: "flex", alignItems: "center", gap: 8 }}>
                       <RefreshCw className="loader-icon" style={{ width: 16, height: 16 }} />
                       <span>Synthesizing a zero-penalty alternative route...</span>

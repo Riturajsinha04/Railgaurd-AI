@@ -218,11 +218,11 @@ export default function TrainScroll({ telemetry }: TrainScrollProps) {
         </div>
       )}
 
-      <div className="sticky top-0 h-screen w-full flex items-center justify-center overflow-hidden">
-        <canvas ref={canvasRef} className="absolute inset-0 block w-full h-full object-contain pointer-events-none" />
+      <div className="train-stage">
+        <canvas ref={canvasRef} className="train-canvas" />
 
         <div
-          className="fixed top-24 right-8 z-30 hidden lg:flex items-center gap-3 px-4 py-2 rounded-full backdrop-blur-xl border border-white/10 text-[11px] font-mono-tech"
+          className="train-stage-status hidden lg:flex items-center gap-3 px-4 py-2 rounded-full backdrop-blur-xl border border-white/10 text-[11px] font-mono-tech"
           style={{ background: "rgba(5, 10, 18, 0.65)" }}
         >
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -238,7 +238,7 @@ export default function TrainScroll({ telemetry }: TrainScrollProps) {
         {/* Story Beat 0 */}
         <motion.div
           style={{ opacity: heroOpacity, y: heroY, pointerEvents: heroPointer as any }}
-          className="absolute inset-0 flex flex-col justify-center items-center text-center px-6 max-w-4xl mx-auto z-20"
+          className="story story-hero flex flex-col justify-center items-center text-center px-6 max-w-4xl mx-auto"
         >
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 font-mono-tech text-xs mb-6 backdrop-blur-md">
             <Radio className="w-3.5 h-3.5 animate-pulse" />
@@ -265,7 +265,7 @@ export default function TrainScroll({ telemetry }: TrainScrollProps) {
         {/* Story Beat 1 */}
         <motion.div
           style={{ opacity: beat1Opacity, x: beat1X, pointerEvents: beat1Pointer as any }}
-          className="absolute inset-0 flex items-center px-8 md:px-20 z-20"
+          className="story story-left flex items-center px-8 md:px-20"
         >
           <div className="max-w-xl p-8 rounded-3xl bg-slate-950/60 border border-white/10 backdrop-blur-2xl space-y-4 shadow-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-mono-tech text-emerald-400 tracking-wider">
@@ -299,7 +299,7 @@ export default function TrainScroll({ telemetry }: TrainScrollProps) {
         {/* Story Beat 2 */}
         <motion.div
           style={{ opacity: beat2Opacity, x: beat2X, pointerEvents: beat2Pointer as any }}
-          className="absolute inset-0 flex items-center justify-end px-8 md:px-20 z-20"
+          className="story story-right flex items-center justify-end px-8 md:px-20"
         >
           <div className="max-w-xl p-8 rounded-3xl bg-slate-950/60 border border-white/10 backdrop-blur-2xl space-y-4 shadow-2xl text-right">
             <div className="inline-flex items-center gap-2 text-xs font-mono-tech text-cyan-400 tracking-wider justify-end">
@@ -329,7 +329,7 @@ export default function TrainScroll({ telemetry }: TrainScrollProps) {
         {/* Story Beat 3 */}
         <motion.div
           style={{ opacity: ctaOpacity, y: ctaY, pointerEvents: ctaPointer as any }}
-          className="absolute inset-0 flex flex-col justify-center items-center text-center px-6 max-w-4xl mx-auto z-20"
+          className="story story-cta flex flex-col justify-center items-center text-center px-6 max-w-4xl mx-auto"
         >
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 font-mono-tech text-xs mb-6 backdrop-blur-md">
             <Shield className="w-3.5 h-3.5" />

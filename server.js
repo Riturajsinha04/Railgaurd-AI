@@ -3,6 +3,7 @@ import http from "http";
 import { randomUUID } from "crypto";
 import { Server } from "socket.io";
 import cors from "cors";
+import { GoogleGenAI } from "@google/genai";
 import { SIMULATION_STEPS } from "./src/data/simulationState.js";
 const app = express();
 const server = http.createServer(app);
@@ -15,6 +16,7 @@ app.use(express.json());
 const io = new Server(server, {
   cors: corsOptions
 });
+const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 let currentSimStep = 0;
 let globalAspect = "GREEN";
 let globalSpeed = 75;
@@ -119,16 +121,36 @@ function getFormattedTime() {
   const now = /* @__PURE__ */ new Date();
   return now.toTimeString().split(" ")[0];
 }
-function buildDemoFreightResolution(trainId, maxDelay) {
+const MOCK_REROUTE_PLAYBOOKS = [
+  { maxHold: 25, via: "Loop Line 1 — Kurukshetra Rolling Overtake", addedTransitMins: 4, instruction: "Hold the freight at reduced speed and release it through Loop Line 1 after the passenger express clears the block." },
+  { maxHold: 35, via: "Loop Line 2 — Gradient-Safe Regulation", addedTransitMins: 8, instruction: "Regulate the freight into Loop Line 2 before the gradient, preserving a rolling restart and protecting the main-line window." },
+  { maxHold: 60, via: "Panipat Freight Siding — Priority Recovery Plan", addedTransitMins: 16, instruction: "Stage the freight at Panipat Siding, then release it behind the cleared passenger corridor with an updated recovery slot." }
+];
+function selectConflictForDelay(delayMins) {
+  // Tie each escalation tier to a different, concrete event in the demo timeline.
+  // This makes 25, 40, and 50-minute dispatches demonstrably use different network facts.
+  const targetStep = delayMins <= 29 ? 1 : delayMins <= 44 ? 2 : 4;
+  return SIMULATION_STEPS.find((step) => step.step === targetStep)
+    || SIMULATION_STEPS[targetStep - 1]
+    || SIMULATION_STEPS[0];
+}
+function buildDemoFreightResolution(trainId, maxDelay, requestedDelay = maxDelay + 1, randomConflict) {
+  const selected = MOCK_REROUTE_PLAYBOOKS.find((playbook) => requestedDelay <= playbook.maxHold)
+    || MOCK_REROUTE_PLAYBOOKS[MOCK_REROUTE_PLAYBOOKS.length - 1];
+  const conflictTitle = randomConflict?.title || "live corridor conflict";
+  const bottleneck = randomConflict?.activeBottleneck || "the active corridor bottleneck";
+  const avoidedPenalty = Math.max(0, requestedDelay - maxDelay) * 5000;
+  const tier = requestedDelay <= 29 ? "minor local maneuver" : requestedDelay <= 44 ? "moderate network reroute" : "aggressive priority-recovery maneuver";
+  const conflictAction = randomConflict?.geminiTriageAdvice?.action || "OCC conflict resolution";
   return {
-    resolution: `AI Routing Alternative: Divert ${trainId} via Loop Line 4 (Mathura Bypass). Estimated added transit: 12 min. SLA preserved within ${maxDelay} min window. No penalty incurred. Route approved by Freight Corridor OCC.`,
+    resolution: `${requestedDelay}-minute ${tier} for “${conflictTitle}”: ${selected.instruction} This applies the mock timeline's ${conflictAction} response at ${bottleneck}, avoiding ₹${avoidedPenalty.toLocaleString("en-IN")} of SLA exposure.`,
     suggested_route: {
-      via: "Loop Line 4 \u2014 Mathura Bypass",
-      added_transit_mins: 12,
+      via: selected.via,
+      added_transit_mins: selected.addedTransitMins,
       sla_preserved: true,
       penalty_incurred: 0
     },
-    source: "demo-fallback"
+    source: "hold-aware-mock"
   };
 }
 async function requestFreightAiResolution({ trainId, context, maxDelay }) {
@@ -188,7 +210,7 @@ async function requestFreightAiResolution({ trainId, context, maxDelay }) {
 const RED_ADVISORY_FALLBACK = "RED aspect detected. Reduce to a controlled stop and accept the Loop Line 2 diversion when cleared by OCC.";
 async function callRailGuardAI(scenario, data) {
   const apiKey = process.env.GEMINI_API_KEY;
-  const fallback = scenario === "FOG_MITIGATION" ? { resolution: RED_ADVISORY_FALLBACK, suggested_route: { via: "Loop Line 2" }, source: "safety-fallback" } : buildDemoFreightResolution(data.trainId || "F99", data.maxDelay || 20);
+  const fallback = scenario === "FOG_MITIGATION" ? { resolution: RED_ADVISORY_FALLBACK, suggested_route: { via: "Loop Line 2" }, source: "safety-fallback" } : buildDemoFreightResolution(data.trainId || "F99", data.maxDelay || 20, data.requestedDelay, data.randomConflict);
   if (!apiKey) return { ...fallback, scenario };
   const controller = new AbortController();
   const timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS) || 12e3;
@@ -223,6 +245,53 @@ async function callRailGuardAI(scenario, data) {
       throw new Error("Gemini returned invalid JSON.");
     }
     return { ...result, scenario, source: result.source || "gemini" };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+async function requestDynamicOccResolution(mismatchData, randomConflict) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const delay = mismatchData.requested_delay_mins;
+  const llmPrompt = `You are an autonomous railway orchestration AI. An operator is attempting to halt Freight Train F99 for exactly ${delay} minutes, breaching its ${mismatchData.max_acceptable_delay_mins}-minute SLA.
+
+Current Live Bottleneck: ${randomConflict.description}.
+Active Constraint: ${randomConflict.activeBottleneck}.
+Mock Timeline Action: ${randomConflict.geminiTriageAdvice?.action || "No action supplied"}.
+Operational Evidence: ${randomConflict.driver_portal_messages?.map(({ message }) => message).join(" | ") || randomConflict.description}.
+
+Generate a short, unique 2-sentence alternative routing strategy to avoid the penalty.
+CRITICAL RULE: The strategy MUST scale based on the severity of the ${delay}-minute delay:
+- If the delay is under 30 mins: Suggest a minor loop-line bypass or rolling overtake without stopping.
+- If the delay is 30-45 mins: Suggest a moderate network reroute, such as a parallel freight corridor or early siding.
+- If the delay is over 45 mins: Suggest an extreme maneuver, such as reversing train priority, utilizing bidirectional tracks, or a long-distance detour.
+
+The two sentences MUST explicitly name "${randomConflict.title}" and "${randomConflict.activeBottleneck}", and use one fact from the Operational Evidence. Do not reuse a local-maneuver recommendation for a moderate or aggressive delay. Based on the ${delay}-minute severity and the active bottleneck, output the raw text advisory. Do not output JSON.`;
+
+  if (!apiKey) {
+    return buildDemoFreightResolution(mismatchData.trainId, mismatchData.max_acceptable_delay_mins, delay, randomConflict).resolution;
+  }
+
+  const controller = new AbortController();
+  const timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS) || 12e3;
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(process.env.GEMINI_MODEL || "gemini-3.7-flash") + ":generateContent",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: llmPrompt }] }],
+          generationConfig: { temperature: 0.7 }
+        }),
+        signal: controller.signal
+      }
+    );
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(payload?.error?.message || "Gemini request failed.");
+    const advisory = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text).filter(Boolean).join("\n").trim();
+    if (!advisory) throw new Error("Gemini returned no usable advisory.");
+    return advisory;
   } finally {
     clearTimeout(timeout);
   }
@@ -488,11 +557,14 @@ io.on("connection", (socket) => {
       });
     }
   });
-  socket.on("issue_operator_command", (data) => {
-    const payload = data && typeof data === "object" && !Array.isArray(data) ? data : {};
-    const { trainId, durationMins } = payload;
+  socket.on("issue_operator_command", async (data) => {
+    console.log("[OCC TRIGGER] Incoming Payload:", data);
+    data = data && typeof data === "object" && !Array.isArray(data) ? data : {};
+    const delay = data.durationMins || data.requested_delay_mins || 45;
+    const payload = data;
+    const { trainId } = payload;
+    const durationMins = Number(delay);
     const requestId = typeof payload.requestId === "string" && payload.requestId.length <= 128 ? payload.requestId : randomUUID();
-    const randomConflict = SIMULATION_STEPS[Math.floor(Math.random() * SIMULATION_STEPS.length)];
     if (typeof trainId !== "string" || !Object.hasOwn(state.trains, trainId)) {
       socket.emit("negotiation_mismatch_warning", {
         error: `Train ${trainId || "unknown"} not found in state.`,
@@ -507,6 +579,7 @@ io.on("connection", (socket) => {
       });
       return;
     }
+    const randomConflict = SIMULATION_STEPS[Math.floor(Math.random() * SIMULATION_STEPS.length)];
     const train = state.trains[trainId];
     const ctx = train.recorded_context;
     const maxDelay = ctx.max_acceptable_delay_mins;
@@ -533,11 +606,16 @@ io.on("connection", (socket) => {
         context: ctx,
         maxDelay,
         requestedDelay: durationMins,
+        max_acceptable_delay_mins: maxDelay,
+        requested_delay_mins: durationMins,
         exposed_state,
         randomConflict: {
+          step: randomConflict.step,
           title: randomConflict.title,
           description: randomConflict.description,
-          activeBottleneck: randomConflict.activeBottleneck || "No active bottleneck recorded"
+          activeBottleneck: randomConflict.activeBottleneck || "No active bottleneck recorded",
+          geminiTriageAdvice: randomConflict.geminiTriageAdvice,
+          driver_portal_messages: randomConflict.driver_portal_messages
         }
       };
       socket.emit("negotiation_mismatch_warning", {
@@ -550,25 +628,34 @@ io.on("connection", (socket) => {
         source: "occ-warning"
       });
       socket.emit("ai_resolution_pending", { requestId });
-      setTimeout(() => {
-        void callRailGuardAI("SLA_REROUTE", mismatchData).then((aiResolution) => {
-          const result = { ...aiResolution, requestId };
-          if (socket.connected) socket.emit("ai_resolution_ready", result);
-          io.emit("pilot_ai_advisory", result);
-        }).catch((error) => {
-          console.error("Freight AI resolution failed:", error);
-          if (socket.connected) {
-            socket.emit("ai_resolution_error", {
-              requestId,
-              message: "The AI resolution service did not return a usable answer. Please retry the request."
-            });
-          }
-          io.emit("pilot_ai_advisory", {
-            resolution: RED_ADVISORY_FALLBACK,
-            source: "safety-fallback"
-          });
+      // Extract the delay accurately
+      const delay = mismatchData.requested_delay_mins || 45;
+
+      // Construct the dynamic prompt
+      const llmPrompt = `You are a Railway AI. Freight Train F99 is delayed by ${delay} mins.
+If delay < 30: Suggest a minor loop-line bypass.
+If delay 30-45: Suggest a moderate reroute.
+If delay > 45: Suggest an aggressive detour.
+Output ONLY the 2-sentence strategy text. No JSON.`;
+
+      // Call Gemini
+      try {
+        const result = await gemini.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: llmPrompt,
+          config: { temperature: 0.7 }
         });
-      }, 2e3);
+
+        const aiText = result.text;
+
+        // Emit the REAL response back to the client
+        socket.emit("ai_resolution_ready", {
+          resolutionText: aiText
+        });
+      } catch (error) {
+        console.error("Gemini API Error:", error);
+        socket.emit("ai_resolution_ready", { resolutionText: "AI routing failed. Proceed with manual dispatch." });
+      }
     } else {
       socket.emit("negotiation_mismatch_warning", {
         warning: null,
