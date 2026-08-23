@@ -5,21 +5,12 @@
   "type": "module",
   "packageManager": "pnpm@11.21.0",
   "scripts": {
-    "compile:data": "tsc --ignoreConfig --target ESNext --module ESNext --moduleResolution bundler --skipLibCheck --outDir src/data src/data/*.ts",
-    "dev": "pnpm run compile:data && concurrently --kill-others-on-fail --names SERVER,CLIENT --prefix-colors cyan,green \"pnpm run server\" \"pnpm run client\"",
-    "client": "vite",
-    "build": "pnpm run compile:data && vite build",
-    "preview": "vite preview",
-    "server": "PORT=3001 tsx server.ts",
-    "test": "node test_e2e.js",
-    "typecheck": "tsc --noEmit",
-    "db:migrate": "tsx src/db/migrate.ts",
-    "test:backend": "vitest run",
-    "test:backend:watch": "vitest",
-    "simulate": "tsx scripts/simulator.ts",
-    "simulate:interactive": "tsx scripts/simulator.ts --interactive"
+    "dev:client": "vite",
+    "dev:server": "node server.js",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\""
   },
   "dependencies": {
+    "@google/genai": "^1.30.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

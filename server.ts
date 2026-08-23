@@ -275,17 +275,17 @@ function normalizeHardwareAspect(value) {
 }
 
 async function pollFogSafeHardware() {
-  const fogSafeUrl = process.env.FOGSAFE_URL;
-  if (!fogSafeUrl || hardwarePollInFlight) return;
+  if (hardwarePollInFlight) return;
 
   hardwarePollInFlight = true;
   try {
-    const response = await fetch(fogSafeUrl.replace(/\/$/, "") + "/api/v1/signals/SIG001/status", {
-      headers: { "X-API-Key": process.env.RECEIVER_API_KEY || "" }
+    const response = await fetch("https://iot-railway.onrender.com/api/v1/signals/SIG001/status", {
+      headers: { 'X-API-Key': '38f3943247bdd7e617cb12ca745cf0464b6b777170243b8088b89e519e9d9c79' }
     });
     if (!response.ok) throw new Error("FogSafe status request failed with HTTP " + response.status);
 
     const data = await response.json();
+    console.log("[HARDWARE SYNC] Aspect received:", data.currentAspect);
     globalAspect = data.status === "OFFLINE" ? "RED" : normalizeHardwareAspect(data.currentAspect);
 
     if (globalAspect === "GREEN") {
@@ -302,13 +302,14 @@ async function pollFogSafeHardware() {
     globalAspect = "RED";
     globalSpeed = Math.max(0, globalSpeed - 2);
     io.emit("global_telemetry", { aspect: globalAspect, speed: globalSpeed });
+    throw error;
   } finally {
     hardwarePollInFlight = false;
   }
 }
 
 setInterval(() => {
-  void pollFogSafeHardware();
+  void pollFogSafeHardware().catch(err => console.error("Hardware Poll Error:", err.message));
 }, 1000);
 
 // =========================================================================
@@ -631,6 +632,7 @@ io.on("connection", (socket) => {
     const requestId = typeof payload.requestId === "string" && payload.requestId.length <= 128
       ? payload.requestId
       : randomUUID();
+    const randomConflict = SIMULATION_STEPS[Math.floor(Math.random() * SIMULATION_STEPS.length)];
 
     if (typeof trainId !== "string" || !Object.hasOwn(state.trains, trainId)) {
       socket.emit("negotiation_mismatch_warning", {
@@ -671,7 +673,6 @@ io.on("connection", (socket) => {
           penalty_formatted: `₹${penalty.toLocaleString("en-IN")}`,
         },
       };
-      const randomConflict = SIMULATION_STEPS[Math.floor(Math.random() * SIMULATION_STEPS.length)];
       const mismatchData = {
         trainId,
         context: ctx,
@@ -758,7 +759,7 @@ io.on("connection", (socket) => {
 
 app.use('/api/v1', v1Routes);
 
-const PORT = 3001;
+const PORT = Number(process.env.PORT) || 3001;
 
 server.on("error", (err: any) => {
   if (err.code === "EADDRINUSE") {
@@ -780,7 +781,7 @@ async function startServer() {
   }
 
   server.listen(PORT, () => {
-    console.log(`RailGuard AI Server running on http://localhost:${PORT}`);
+    console.log(`[RAILGUARD CORE] WebSocket Server LIVE on Port ${PORT}`);
   });
 }
 

@@ -8,7 +8,7 @@ import { Cpu, Shield, Radio } from "lucide-react";
  */
 export default function LandingPage({ telemetry }) {
   return (
-    <div className="landing-page">
+    <div className="min-h-screen w-full flex flex-col overflow-y-auto overflow-x-hidden relative">
       {/* 1. Ultra-Luxurious Sticky Scrollytelling Sequence */}
       <TrainScroll telemetry={telemetry} />
 

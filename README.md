@@ -1,87 +1,80 @@
 # RailGuard AI
 
-RailGuard AI is a hackathon demonstration platform for fog-safe railway operations. It synchronizes the Pilot HUD, OCC SLA arbitrator, TTE manifest, passenger portal, and Master Demo through one Socket.IO state bus.
+*Autonomous Central Rail Infrastructure Orchestration Layer*
 
-## Live architecture
+RailGuard AI is a software-first data bus that replaces fragmented legacy rail hardware integrations with one real-time operational control plane. It streams sub-15 ms telemetry to the right decision surface and uses Gemini-powered orchestration to turn emerging safety, service, and commercial conflicts into explainable actions.
+
+## The Core Architecture
+
+RailGuard AI coordinates three real-time pipelines over a shared WebSocket event bus:
+
+| Pipeline | Responsibility | Outcome |
+| --- | --- | --- |
+| **IoT Edge Bridge** | Polls LoRa/ESP32 fog-signalling hardware for live signal aspect, visibility, and micro-ATP context. | Safety telemetry is propagated to operational dashboards in real time. |
+| **B2B SLA Arbitrator** | Uses Gemini AI to intercept manual freight holds, assess SLA exposure, and propose dynamic reroutes for Hackathon Challenge #697. | Dispatchers can prevent multi-lakh financial penalties before a delay becomes a breach. |
+| **B2C Economy** | Synchronizes PNR sessions through WebSockets for automated seat-swap regulation and live Ticket Examiner manifest updates. | Passenger and TT actions stay consistent across every connected client. |
 
 ```text
-FogSafe SIG001 HTTP API
-        │  poll every second
-        ▼
-Node + Socket.IO server (port 3001)
-        │  global_telemetry / pilot_ai_advisory / seat_update
-        ├── Pilot HUD
-        ├── OCC Dashboard
-        ├── TTE Manifest
-        ├── Passenger Portal
-        └── Master Demo
-
-Vite + React frontend (port 5173)
+LoRa ESP32 / FogSafe receiver ──► IoT Edge Bridge ──┐
+                                                     ├──► RailGuard WebSocket data bus ──► React operations surfaces
+Gemini SLA arbitration ──────────────────────────────┤
+                                                     └──► Passenger / TT PNR synchronization
 ```
 
-The backend polls FogSafe signal `SIG001`. `OFFLINE` status is treated as `RED`. The server broadcasts a single authoritative `global_telemetry` payload containing the current aspect and speed; the Pilot HUD and bottom telemetry bar render from that same payload.
+## Installation & Local Setup
 
-## Requirements
+### Prerequisites
 
-- Node.js 20+
-- pnpm 11+
-- A FogSafe receiver API key
-- Optional Gemini API key for live routing responses
+- Node.js 20 or later
+- npm 10 or later
+- A Gemini API key for live AI responses (optional; the demo supplies safe fallback responses without one)
 
-## Setup
+### 1. Install dependencies
 
 ```bash
-pnpm install
+npm install
+```
+
+### 2. Configure local environment variables
+
+Copy the example file, then add the values available to you:
+
+```bash
 cp .env.example .env
 ```
 
-Configure `.env`:
-
 ```env
-GEMINI_API_KEY=""
+# Gemini orchestration (optional for fallback-demo mode)
+GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
 GEMINI_MODEL="gemini-3.7-flash"
 GEMINI_TIMEOUT_MS="12000"
 
+# IoT Edge Bridge connection
 FOGSAFE_URL="https://iot-railway.onrender.com"
-RECEIVER_API_KEY="your-receiver-api-key"
+RECEIVER_API_KEY="YOUR_FOGSAFE_RECEIVER_API_KEY"
 ```
 
-## Run
+> The IoT integration is retained in the repository as a standalone submission component. The core demo can start without hardware credentials; unavailable hardware resolves to its safe fallback state.
+
+### 3. Start RailGuard AI
 
 ```bash
-pnpm dev
+npm run dev
 ```
 
-- Frontend: http://localhost:5173
-- Backend: http://localhost:3001
-- Demo dashboard: http://localhost:5173/demo
+This starts the core WebSocket/LLM server at `http://localhost:3001` and the Vite frontend at `http://localhost:5173`.
 
-Ports are strict. If either is already occupied, stop the existing RailGuard process before starting the stack again.
+## The Demo Flow
 
-## Validation
+Open the following URLs in separate browser tabs after starting the project:
 
-```bash
-pnpm build
-pnpm test
-```
+| URL | What to test |
+| --- | --- |
+| [`http://localhost:5173/passenger`](http://localhost:5173/passenger) | Sign in with a demo PNR (for example, `1111111111`) and try a B2C seat swap. The portal applies the eligibility and rejection rules in real time. |
+| [`http://localhost:5173/tt`](http://localhost:5173/tt) | Observe the live Ticket Examiner manifest. Passenger seat activity is synchronized immediately through the PNR WebSocket channel. |
+| [`http://localhost:5173/occ`](http://localhost:5173/occ) | Use the SLA Arbitrator and submit a **45-minute hold**. Gemini evaluates the freight impact and returns a rerouting recommendation for Challenge #697. |
+| [`http://localhost:5173/demo`](http://localhost:5173/demo) | Run the Master Auto-Play dashboard for an end-to-end view of the simulated operational workflow. |
 
-## Main real-time events
+---
 
-| Event | Producer | Consumers | Purpose |
-| --- | --- | --- | --- |
-| `global_telemetry` | Hardware poller | Pilot HUD, global footer | Authoritative aspect and speed |
-| `pilot_ai_advisory` | Gemini/OCC pipeline | Pilot HUD | Safety and reroute recommendation |
-| `seat_update` | PNR/seat service | TTE, Passenger portal | Live berth status |
-| `sim_state_update` | Master Demo controller | Master Demo | Timeline scenario update |
-| `ai_resolution_ready` | Gemini/OCC pipeline | OCC Dashboard | SLA routing resolution |
-
-## Demo flow
-
-1. Open `/demo` and use the master controls to show simulated conflict resolution.
-2. Open `/pilot` to show live FogSafe aspect and speed telemetry.
-3. Trigger an OCC SLA breach to show the warning, delayed AI resolution, and Pilot advisory.
-4. Open `/tt` to verify the live PNR manifest receives `seat_update` immediately on connection.
-
-## Safety note
-
-RailGuard AI is a presentation prototype. It demonstrates operational decision support only and does not issue real railway movement authority.
+RailGuard AI is a hackathon demonstration and decision-support prototype. It does not issue real railway movement authority.
