@@ -4,25 +4,14 @@ import { randomUUID } from "crypto";
 import { Server } from "socket.io";
 import cors from "cors";
 import { INITIAL_TRAINS, SIMULATION_STEPS } from "./src/data/simulationState.js";
+import v1Routes from "./src/routes/index.js";
+import { DatabaseManager } from "./src/db/database.js";
 
 const app = express();
 const server = http.createServer(app);
 
-const allowedOrigins = new Set(
-  (process.env.CLIENT_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean)
-);
-
 const corsOptions = {
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.has(origin)) {
-      callback(null, true);
-      return;
-    }
-    callback(new Error("Origin is not allowed."));
-  },
+  origin: ["http://localhost:5173"],
   methods: ["GET", "POST"]
 };
 
@@ -35,6 +24,8 @@ const io = new Server(server, {
 
 // Master Demo timeline state. This stays separate from passenger/telemetry state.
 let currentSimStep = 0;
+let globalAspect = "GREEN";
+let globalSpeed = 75;
 
 // =========================================================================
 // IN-MEMORY STATE SCHEMA (Hard Architecture Rule #2 - Port 5000)
@@ -60,7 +51,9 @@ const state = {
     C1: "empty",
     C2: "empty",
     C3: "empty",
-    C4: "empty"
+    C4: "empty",
+    C5: "empty",
+    C6: "empty"
   },
   seatMeta: {
     A3: { passengerName: "Vikram Malhotra", pnr: "1234567890", foodOrder: null },
@@ -100,8 +93,8 @@ const pnrDatabase = {
   "2222222222": { passengerName: "Shanti Kapoor", gender: "F", age: 68, quota: "SS", coach: "S1", seat: "A2", berth: "Lower", persona: "Senior" },
   "3333333333": { passengerName: "Nisha Verma", gender: "F", age: 28, quota: "MED-PREG", coach: "S2", seat: "B1", berth: "Lower", persona: "Pregnant" },
   "4444444444": { passengerName: "Rakesh Singh", gender: "M", age: 45, quota: "MED-PATIENT", coach: "S2", seat: "B2", berth: "Middle", persona: "Patient" },
-  "5555555555": { passengerName: "Kavya Iyer", gender: "F", age: 31, quota: "GN", coach: "S1", seat: "A3", berth: "Middle", persona: "Standard" },
-  "6666666666": { passengerName: "Mohit Bansal", gender: "M", age: 34, quota: "GN", coach: "S1", seat: "A4", berth: "Side Upper", persona: "Standard" },
+  "5555555555": { passengerName: "Kavya Iyer", gender: "F", age: 31, quota: "GN", coach: "B1", seat: "C5", berth: "Middle", persona: "Standard" },
+  "6666666666": { passengerName: "Mohit Bansal", gender: "M", age: 34, quota: "GN", coach: "B1", seat: "C6", berth: "Side Upper", persona: "Standard" },
   "7777777777": { passengerName: "Farah Khan", gender: "F", age: 39, quota: "GN", coach: "S2", seat: "B3", berth: "Upper", persona: "Standard" },
   "8888888888": { passengerName: "Dev Patel", gender: "M", age: 52, quota: "GN", coach: "S2", seat: "B4", berth: "Side Lower", persona: "Standard" },
   "9999999999": { passengerName: "Anita Das", gender: "F", age: 42, quota: "GN", coach: "B1", seat: "C1", berth: "Lower", persona: "Standard" },
@@ -120,7 +113,8 @@ const generateSeatMap = () => {
   const seatMap = {
     A1: "empty", A2: "empty", A3: "empty", A4: "empty",
     B1: "empty", B2: "empty", B3: "empty", B4: "empty",
-    C1: "empty", C2: "empty", C3: "empty", C4: "empty"
+    C1: "empty", C2: "empty", C3: "empty", C4: "empty",
+    C5: "empty", C6: "empty"
   };
 
   Object.keys(seatMap).forEach((seatId) => {
@@ -162,6 +156,9 @@ async function requestFreightAiResolution({ trainId, context, maxDelay }) {
   }
 
   const model = process.env.GEMINI_MODEL || "gemini-3.7-flash";
+  const timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS) || 12000;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const prompt = [
     "You are a railway freight OCC routing advisor.",
     `Train: ${trainId}`,
@@ -170,42 +167,149 @@ async function requestFreightAiResolution({ trainId, context, maxDelay }) {
     "Provide a concise, operationally safe alternative route that preserves the SLA."
   ].join("\n");
 
-  // Deliberately no AbortSignal timeout: the OCC remains pending until Gemini replies or fails.
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }]
-      })
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        }),
+        signal: controller.signal
+      }
+    );
+
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(payload?.error?.message || `Gemini request failed with HTTP ${response.status}`);
     }
-  );
 
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(payload?.error?.message || `Gemini request failed with HTTP ${response.status}`);
+    const resolution = payload?.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text)
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+
+    if (!resolution) {
+      throw new Error("Gemini returned no usable resolution.");
+    }
+
+    return {
+      resolution,
+      suggested_route: null,
+      source: "gemini"
+    };
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(`Gemini request timed out after ${timeoutMs}ms.`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-
-  const resolution = payload?.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text)
-    .filter(Boolean)
-    .join("\n")
-    .trim();
-
-  if (!resolution) {
-    throw new Error("Gemini returned no usable resolution.");
-  }
-
-  return {
-    resolution,
-    suggested_route: null,
-    source: "gemini"
-  };
 }
+
+const RED_ADVISORY_FALLBACK = "RED aspect detected. Reduce to a controlled stop and accept the Loop Line 2 diversion when cleared by OCC.";
+
+async function callRailGuardAI(scenario, data) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const fallback = scenario === "FOG_MITIGATION"
+    ? { resolution: RED_ADVISORY_FALLBACK, suggested_route: { via: "Loop Line 2" }, source: "safety-fallback" }
+    : buildDemoFreightResolution(data.trainId || "F99", data.maxDelay || 20);
+
+  if (!apiKey) return { ...fallback, scenario };
+
+  const controller = new AbortController();
+  const timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS) || 12000;
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const prompt = [
+    "You are RailGuard AI, a railway safety and OCC routing advisor.",
+    "Return only valid JSON with keys: resolution, suggested_route, and source.",
+    "SCENARIO=" + scenario,
+    "DATA=" + JSON.stringify(data),
+    "CONFLICT_DESCRIPTION=" + (data?.randomConflict?.description || "No dynamic conflict supplied."),
+    "ACTIVE_BOTTLENECK=" + (data?.randomConflict?.activeBottleneck || "No active bottleneck supplied."),
+    "Provide a specific safe routing solution for the active conflict while preserving the freight SLA where possible."
+  ].join("\n");
+
+  try {
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(process.env.GEMINI_MODEL || "gemini-3.7-flash") + ":generateContent",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        }),
+        signal: controller.signal
+      }
+    );
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(payload?.error?.message || "Gemini request failed.");
+
+    const jsonText = payload?.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text)
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    const result = JSON.parse(jsonText);
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+      throw new Error("Gemini returned invalid JSON.");
+    }
+    return { ...result, scenario, source: result.source || "gemini" };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+let hardwarePollInFlight = false;
+
+function normalizeHardwareAspect(value) {
+  const aspect = String(value || "").toUpperCase();
+  return ["GREEN", "YELLOW", "RED"].includes(aspect) ? aspect : "RED";
+}
+
+async function pollFogSafeHardware() {
+  const fogSafeUrl = process.env.FOGSAFE_URL;
+  if (!fogSafeUrl || hardwarePollInFlight) return;
+
+  hardwarePollInFlight = true;
+  try {
+    const response = await fetch(fogSafeUrl.replace(/\/$/, "") + "/api/v1/signals/SIG001/status", {
+      headers: { "X-API-Key": process.env.RECEIVER_API_KEY || "" }
+    });
+    if (!response.ok) throw new Error("FogSafe status request failed with HTTP " + response.status);
+
+    const data = await response.json();
+    globalAspect = data.status === "OFFLINE" ? "RED" : normalizeHardwareAspect(data.currentAspect);
+
+    if (globalAspect === "GREEN") {
+      globalSpeed = 70 + Math.floor(Math.random() * 10);
+    } else if (globalAspect === "YELLOW") {
+      globalSpeed = 20 + Math.floor(Math.random() * 10);
+    } else {
+      globalSpeed = Math.max(0, globalSpeed - 2);
+    }
+
+    io.emit("global_telemetry", { aspect: globalAspect, speed: globalSpeed });
+  } catch (error) {
+    console.error("FogSafe hardware poll failed:", error.message);
+    globalAspect = "RED";
+    globalSpeed = Math.max(0, globalSpeed - 2);
+    io.emit("global_telemetry", { aspect: globalAspect, speed: globalSpeed });
+  } finally {
+    hardwarePollInFlight = false;
+  }
+}
+
+setInterval(() => {
+  void pollFogSafeHardware();
+}, 1000);
 
 // =========================================================================
 // REST ENDPOINTS (Team Integration Decoupling)
@@ -307,6 +411,10 @@ app.get("/api/state", handleGetState);
 // WEBSOCKET SUBSCRIBERS (Sub-15ms Live Telemetry Relay)
 // =========================================================================
 io.on("connection", (socket) => {
+  socket.on("error", (error) => {
+    console.warn(`Socket error for ${socket.id}:`, error);
+  });
+
   // Give a newly opened Master Demo the selected pitch scenario.
   socket.emit("sim_state_update", SIMULATION_STEPS[currentSimStep]);
 
@@ -328,6 +436,8 @@ io.on("connection", (socket) => {
     telemetry: state.telemetry,
     aiAdvice: { text: state.aiAdvice, advice: state.aiAdvice }
   });
+  socket.emit("seat_update", generateSeatMap());
+  socket.emit("global_telemetry", { aspect: globalAspect, speed: globalSpeed });
 
   // Client -> Server: request_initial_state
   socket.on("request_initial_state", (acknowledge) => {
@@ -561,6 +671,19 @@ io.on("connection", (socket) => {
           penalty_formatted: `₹${penalty.toLocaleString("en-IN")}`,
         },
       };
+      const randomConflict = SIMULATION_STEPS[Math.floor(Math.random() * SIMULATION_STEPS.length)];
+      const mismatchData = {
+        trainId,
+        context: ctx,
+        maxDelay,
+        requestedDelay: durationMins,
+        exposed_state,
+        randomConflict: {
+          title: randomConflict.title,
+          description: randomConflict.description,
+          activeBottleneck: randomConflict.activeBottleneck || "No active bottleneck recorded"
+        }
+      };
 
       socket.emit("negotiation_mismatch_warning", {
         warning: `SLA BREACH: Requested ${durationMins} min delay exceeds ${ctx.client}'s max ${maxDelay} min threshold by ${excessMins} min. Penalty: ₹${penalty.toLocaleString("en-IN")}.`,
@@ -568,24 +691,33 @@ io.on("connection", (socket) => {
         requestId
       });
 
+      io.emit("pilot_ai_advisory", {
+        resolution: "SLA BREACH DETECTED. AWAITING AI REROUTE.",
+        source: "occ-warning"
+      });
       socket.emit("ai_resolution_pending", { requestId });
 
-      // Do not await here: the Gemini network request yields immediately, leaving all socket handlers responsive.
-      void requestFreightAiResolution({ trainId, context: ctx, maxDelay })
-        .then((aiResolution) => {
-          if (socket.connected) {
-            socket.emit("ai_resolution_ready", { ...aiResolution, requestId });
-          }
-        })
-        .catch((error) => {
-          console.error("Freight AI resolution failed:", error);
-          if (socket.connected) {
-            socket.emit("ai_resolution_error", {
-              requestId,
-              message: "The AI resolution service did not return a usable answer. Please retry the request."
+      setTimeout(() => {
+        void callRailGuardAI("SLA_REROUTE", mismatchData)
+          .then((aiResolution) => {
+            const result = { ...aiResolution, requestId };
+            if (socket.connected) socket.emit("ai_resolution_ready", result);
+            io.emit("pilot_ai_advisory", result);
+          })
+          .catch((error) => {
+            console.error("Freight AI resolution failed:", error);
+            if (socket.connected) {
+              socket.emit("ai_resolution_error", {
+                requestId,
+                message: "The AI resolution service did not return a usable answer. Please retry the request."
+              });
+            }
+            io.emit("pilot_ai_advisory", {
+              resolution: RED_ADVISORY_FALLBACK,
+              source: "safety-fallback"
             });
-          }
-        });
+          });
+      }, 2000);
     } else {
       socket.emit("negotiation_mismatch_warning", {
         warning: null,
@@ -624,23 +756,32 @@ io.on("connection", (socket) => {
   });
 });
 
-// macOS Control Center commonly reserves port 5000, so the local API defaults to 3001.
-const PORT = Number(process.env.PORT) || 3001;
-const FALLBACK_PORT = 3002;
-let fallbackAttempted = false;
+app.use('/api/v1', v1Routes);
 
-server.on("error", (err) => {
-  if (err.code === "EADDRINUSE" && !fallbackAttempted && PORT !== FALLBACK_PORT) {
-    fallbackAttempted = true;
-    console.error(`⚠️ Port ${PORT} is already in use. Trying fallback port ${FALLBACK_PORT}.`);
-    server.listen(FALLBACK_PORT, () => {
-      console.log(`RailGuard AI Server running on http://localhost:${FALLBACK_PORT}`);
-    });
-  } else {
-    console.error("Server error:", err);
+const PORT = 3001;
+
+server.on("error", (err: any) => {
+  if (err.code === "EADDRINUSE") {
+    console.error("PORT 3001 IN USE - KILL GHOST PROCESS");
+    process.exit(1);
   }
+
+  console.error("Server error:", err);
+  process.exit(1);
 });
 
-server.listen(PORT, () => {
-  console.log(`RailGuard AI Server running on http://localhost:${PORT}`);
-});
+async function startServer() {
+  try {
+    const dbManager = DatabaseManager.getInstance();
+    await dbManager.runMigrations();
+    console.log("✅ IoT Database Migrations Complete");
+  } catch (err) {
+    console.warn("⚠️ IoT Database Migration Warning:", err);
+  }
+
+  server.listen(PORT, () => {
+    console.log(`RailGuard AI Server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer();

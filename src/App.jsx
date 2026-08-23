@@ -8,6 +8,7 @@ import TTDashboard from "./pages/TTDashboard.jsx";
 import OCCManifest from "./pages/OCCManifest.jsx";
 import PilotHUD from "./pages/PilotHUD.jsx";
 import MasterDemo from "./pages/MasterDemo.jsx";
+import LegacyDashboard from "./pages/LegacyDashboard.tsx";
 
 export default function App() {
   const [activeSector, setActiveSector] = useState({
@@ -41,6 +42,7 @@ function AppShell({ activeSector }) {
           <Route path="/occ" element={<OperationsShell><OCCManifest /></OperationsShell>} />
           <Route path="/pilot" element={<OperationsShell><PilotHUD /></OperationsShell>} />
           <Route path="/demo" element={<OperationsShell><MasterDemo /></OperationsShell>} />
+          <Route path="/legacy" element={<OperationsShell><LegacyDashboard /></OperationsShell>} />
           {/* Catch-all redirect to landing */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

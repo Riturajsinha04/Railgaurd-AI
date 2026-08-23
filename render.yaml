@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: fogsafe-backend
+    runtime: node
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: LOG_LEVEL
+        value: info
+      - key: SIGNAL_TIMEOUT_SECONDS
+        value: 60
+      - key: RECEIVER_TIMEOUT_SECONDS
+        value: 120
+      - key: SEQUENCE_RESET_THRESHOLD
+        value: 20
+      - key: RATE_LIMIT_WINDOW_MS
+        value: 60000
+      - key: RATE_LIMIT_MAX_REQUESTS
+        value: 1000
+      - key: CORS_ORIGIN
+        value: "*"
+      # Secrets — set these manually in the Render dashboard, do NOT commit them here
+      - key: DATABASE_URL
+        sync: false
+      - key: TRANSMITTER_API_KEY
+        sync: false
+      - key: RECEIVER_API_KEY
+        sync: false

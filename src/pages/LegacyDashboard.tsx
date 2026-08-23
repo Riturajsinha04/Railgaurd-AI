@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { ControlPanel } from './components/ControlPanel';
-import { SchematicTrackMap } from './components/SchematicTrackMap';
-import { Scoreboard } from './components/Scoreboard';
-import { TrainInspector } from './components/TrainInspector';
+import { ControlPanel } from '../components/ControlPanel';
+import { SchematicTrackMap } from '../components/SchematicTrackMap';
+import { Scoreboard } from '../components/Scoreboard';
+import { TrainInspector } from '../components/TrainInspector';
 import { 
   INITIAL_TRAINS, 
   SIMULATION_STEPS, 
   TrainState 
-} from './data/simulationState';
+} from '../data/simulationState';
 import { ShieldCheck, Layers, Activity } from 'lucide-react';
 
-export const App: React.FC = () => {
+export const LegacyDashboard: React.FC = () => {
   const [mode, setMode] = useState<'legacy' | 'ai'>('ai');
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -104,4 +104,4 @@ export const App: React.FC = () => {
   );
 };
 
-export default App;
+export default LegacyDashboard;

@@ -1,42 +1,54 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import socket from "../socket.js";
 import { INITIAL_TRAINS } from "../data/simulationState";
 
-const statusColors = {
-  ON_TIME: "var(--glow-mint, #32f5a0)",
-  DELAYED: "var(--glow-amber, #f5b942)",
-  HALTED: "var(--glow-crimson, #ff4d6d)",
-  REGULATED: "var(--glow-cyan, #35c7ff)",
-  DIVERTED: "var(--glow-cyan, #35c7ff)",
-};
-
-function PilotAdvisoryCard({ train, advisory, trainUpdate = {} }) {
+function DemoPilotHUD({ train, advisory, trainUpdate = {} }) {
   const state = { ...train, ...trainUpdate };
-  const statusColor = statusColors[state.status] || "var(--text-secondary, #cbd5e1)";
+  const isRed = state.status === "HALTED" || state.status === "DIVERTED";
+  const aspect = isRed ? "RED" : "GREEN";
+  const aspectColor = isRed ? "#ff3d5a" : "#42f58d";
+  const aspectShadow = isRed ? "0 0 40px rgba(255,0,0,.6)" : "0 0 40px rgba(0,255,0,.6)";
 
   return (
-    <article className="glass-panel" style={{ padding: 18, border: `1px solid ${statusColor}`, minWidth: 0 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12 }}>
+    <article className="glass-panel" style={{ overflow: "hidden", border: "1px solid " + (isRed ? "rgba(255,61,90,.7)" : "rgba(66,245,141,.55)") }}>
+      <header style={{ padding: "14px 16px", borderBottom: "1px solid var(--border-subtle)", display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
         <div>
-          <div className="font-mono-tech" style={{ color: "var(--glow-cyan, #35c7ff)", fontSize: "0.72rem", letterSpacing: "0.08em" }}>
-            LOCO PILOT HUD · {state.id}
+          <div className="font-mono-tech" style={{ color: "var(--glow-cyan)", fontSize: "0.68rem", letterSpacing: ".1em" }}>LOCOMOTIVE CAB SIGNALING · {state.id}</div>
+          <strong style={{ display: "block", marginTop: 4, color: "var(--text-primary)" }}>{state.name}</strong>
+        </div>
+        <span className="font-mono-tech" style={{ color: aspectColor, fontSize: "0.7rem", fontWeight: 800 }}>{isRed ? "ALERT / HOLD" : "PROCEED AUTHORIZED"}</span>
+      </header>
+
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(180px,.85fr) minmax(0,1.15fr)", gap: 16, padding: 16 }}>
+        <section style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, borderRadius: 10, background: "rgba(2,10,16,.72)", border: "1px solid var(--border-subtle)" }}>
+          <span className="font-mono-tech" style={{ color: "var(--text-muted)", fontSize: "0.65rem", letterSpacing: ".08em" }}>CAB SIGNAL ASPECT</span>
+          <div style={{ width: 108, height: 108, borderRadius: "50%", margin: "16px 0 10px", padding: 10, background: "#060b10", border: "5px solid " + (isRed ? "#812436" : "#167c45"), boxShadow: aspectShadow }}>
+            <div style={{ width: "100%", height: "100%", borderRadius: "50%", background: aspectColor, boxShadow: "inset 0 8px 16px rgba(255,255,255,.35), " + aspectShadow }} />
           </div>
-          <h3 style={{ margin: "5px 0 0", fontSize: "1.05rem", color: "var(--text-primary, #fff)" }}>{state.name}</h3>
-        </div>
-        <span className="font-mono-tech" style={{ color: statusColor, fontSize: "0.72rem", fontWeight: 800 }}>{state.status}</span>
-      </div>
+          <div className="font-mono-tech" style={{ color: aspectColor, fontSize: "1.05rem", fontWeight: 900, letterSpacing: ".12em" }}>{aspect}</div>
+          <span className="font-mono-tech" style={{ color: "var(--text-muted)", fontSize: "0.62rem", marginTop: 5 }}>{isRed ? "EMERGENCY BRAKE / ROUTE HOLD" : "LINE CLEAR / MOVEMENT AUTHORITY"}</span>
+          <div style={{ width: "100%", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 16 }}>
+            <div className="glass-panel" style={{ padding: 10, background: "rgba(9,15,24,.9)" }}>
+              <div className="font-mono-tech" style={{ color: "var(--text-muted)", fontSize: "0.6rem" }}>SPEED</div>
+              <strong className="font-mono-tech" style={{ color: isRed ? aspectColor : "var(--glow-cyan)", fontSize: "1.1rem" }}>{state.speedKmh} <small>KM/H</small></strong>
+            </div>
+            <div className="glass-panel" style={{ padding: 10, background: "rgba(9,15,24,.9)" }}>
+              <div className="font-mono-tech" style={{ color: "var(--text-muted)", fontSize: "0.6rem" }}>TRACK SIGNAL</div>
+              <strong className="font-mono-tech" style={{ color: aspectColor, fontSize: "1.1rem" }}>{aspect}</strong>
+            </div>
+          </div>
+        </section>
 
-      <div className="font-mono-tech" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, margin: "16px 0", fontSize: "0.72rem", color: "var(--text-muted, #94a3b8)" }}>
-        <span>SPD<br /><strong style={{ color: "var(--text-primary, #fff)" }}>{state.speedKmh} km/h</strong></span>
-        <span>POS<br /><strong style={{ color: "var(--text-primary, #fff)" }}>{state.positionKm} km</strong></span>
-        <span>TRACK<br /><strong style={{ color: "var(--text-primary, #fff)" }}>{state.track}</strong></span>
-      </div>
-
-      <div style={{ background: "rgba(4, 18, 15, 0.78)", border: "1px solid var(--glow-mint, #32f5a0)", borderRadius: 6, padding: 12 }}>
-        <div className="font-mono-tech" style={{ color: "var(--glow-mint, #32f5a0)", fontSize: "0.68rem", fontWeight: 800, letterSpacing: "0.08em", marginBottom: 8 }}>
-          AI DISPATCH ADVISORY TELEX
-        </div>
-        <p className="font-mono-tech" style={{ margin: 0, color: "#d7ffe9", fontSize: "0.78rem", lineHeight: 1.55 }}>{advisory.message}</p>
+        <section style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
+            <div className="glass-panel" style={{ padding: 10 }}><span className="font-mono-tech" style={{ color: "var(--text-muted)", fontSize: ".6rem" }}>POSITION</span><strong className="font-mono-tech" style={{ display: "block", color: "var(--text-primary)", marginTop: 3 }}>{state.positionKm} KM</strong></div>
+            <div className="glass-panel" style={{ padding: 10 }}><span className="font-mono-tech" style={{ color: "var(--text-muted)", fontSize: ".6rem" }}>TRACK</span><strong className="font-mono-tech" style={{ display: "block", color: "var(--text-primary)", marginTop: 3, fontSize: ".75rem" }}>{state.track}</strong></div>
+          </div>
+          <div style={{ flex: 1, minHeight: 190, padding: 14, borderRadius: 8, background: "#080b0f", border: "1px solid rgba(250,204,21,.55)", boxShadow: "inset 0 0 24px rgba(250,204,21,.04)" }}>
+            <div className="font-mono-tech" style={{ color: "#facc15", fontSize: "0.7rem", fontWeight: 900, letterSpacing: ".1em", paddingBottom: 9, marginBottom: 12, borderBottom: "1px dashed rgba(250,204,21,.42)" }}>AI DISPATCH ADVISORY TELEX</div>
+            <div className="font-mono-tech" style={{ color: "#facc15", fontSize: "0.78rem", lineHeight: 1.7, letterSpacing: ".025em" }}><span style={{ color: "#8f9aa7" }}>&gt;&gt;&gt; [RAILGUARD AI]</span><br />{advisory.message}</div>
+          </div>
+        </section>
       </div>
     </article>
   );
@@ -44,63 +56,75 @@ function PilotAdvisoryCard({ train, advisory, trainUpdate = {} }) {
 
 export default function MasterDemo() {
   const [currentStep, setCurrentStep] = useState(null);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   useEffect(() => {
-    const handleSimulationStateUpdate = (step) => setCurrentStep(step || null);
+    const handleSimulationStateUpdate = (step) => {
+      setCurrentStep(step || null);
+      if (Number.isInteger(step?.step)) {
+        setCurrentStepIndex(Math.max(0, Math.min(5, step.step - 1)));
+      }
+    };
     socket.on("sim_state_update", handleSimulationStateUpdate);
     return () => socket.off("sim_state_update", handleSimulationStateUpdate);
   }, []);
 
-  const pilotCards = useMemo(() => {
-    const messages = currentStep?.driver_portal_messages || [];
-    return messages.map((advisory) => {
-      // The simulation-state keys are canonical: messages use a display name,
-      // while per-step updates use the immutable TrainState id.
-      const train = INITIAL_TRAINS.find((item) => item.name === advisory.train || item.id === advisory.train);
-      if (!train) return null;
-      return { advisory, train, trainUpdate: currentStep.trains?.ai?.[train.id] || {} };
-    }).filter(Boolean);
-  }, [currentStep]);
+  const triggerStep = useCallback((nextStep) => {
+    setCurrentStepIndex(nextStep);
+    socket.emit("trigger_sim_step", nextStep);
+  }, []);
+
+  const handleNext = useCallback(() => {
+    if (currentStepIndex >= 5) {
+      setIsPlaying(false);
+      return;
+    }
+    triggerStep(currentStepIndex + 1);
+  }, [currentStepIndex, triggerStep]);
+
+  const handlePrev = useCallback(() => {
+    if (currentStepIndex <= 0) return;
+    triggerStep(currentStepIndex - 1);
+  }, [currentStepIndex, triggerStep]);
+
+  useEffect(() => {
+    if (!isPlaying) return undefined;
+    if (currentStepIndex >= 5) {
+      setIsPlaying(false);
+      return undefined;
+    }
+
+    const intervalId = window.setInterval(handleNext, 8000);
+    return () => window.clearInterval(intervalId);
+  }, [currentStepIndex, handleNext, isPlaying]);
+
+  const pilotCards = useMemo(() => (currentStep?.driver_portal_messages || []).map((advisory) => {
+    const train = INITIAL_TRAINS.find((item) => item.name === advisory.train || item.id === advisory.train);
+    return train ? { advisory, train, trainUpdate: currentStep.trains?.ai?.[train.id] || {} } : null;
+  }).filter(Boolean), [currentStep]);
 
   const advice = currentStep?.geminiTriageAdvice;
 
   return (
-    <section className="app-page-wrapper" style={{ width: "100%", maxWidth: 1280, margin: "0 auto", padding: "28px 0" }}>
-      <div className="glass-panel" style={{ padding: 22, marginBottom: 18 }}>
-        <div className="font-mono-tech glow-text-cyan" style={{ fontSize: "0.75rem", fontWeight: 800, letterSpacing: "0.12em" }}>MASTER DEMO CONTROLLER</div>
-        <h1 style={{ margin: "8px 0 16px", color: "var(--text-primary, #fff)" }}>RailGuard AI Conflict Resolution</h1>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 8 }}>
-          {Array.from({ length: 6 }, (_, index) => (
-            <button key={index} type="button" onClick={() => socket.emit("trigger_sim_step", index)} className="font-mono-tech" style={{ padding: "10px 6px", cursor: "pointer", borderRadius: 6, border: `1px solid ${currentStep?.step === index + 1 ? "var(--glow-mint, #32f5a0)" : "rgba(148,163,184,.45)"}`, background: currentStep?.step === index + 1 ? "rgba(50,245,160,.14)" : "rgba(15,23,42,.55)", color: "var(--text-primary, #fff)" }}>
-              Step {index + 1}
-            </button>
-          ))}
+    <section className="app-page-wrapper" style={{ width: "100%", maxWidth: 1320, margin: "0 auto", padding: "28px 0" }}>
+      <div className="glass-panel flex flex-col items-start justify-between gap-5 p-5 md:flex-row md:items-center" style={{ marginBottom: 18 }}>
+        <div className="min-w-0">
+          <div className="font-mono-tech glow-text-cyan" style={{ fontSize: "0.75rem", fontWeight: 800, letterSpacing: "0.12em" }}>MASTER DEMO CONTROLLER</div>
+          <h1 style={{ margin: "8px 0 12px", color: "var(--text-primary)" }}>RailGuard AI Conflict Resolution</h1>
+          {currentStep && <div><div className="font-mono-tech" style={{ color: "var(--glow-amber)", fontSize: "0.75rem" }}>{currentStep.phaseName} · {currentStep.timeLabel}</div><h2 style={{ margin: "6px 0", color: "var(--text-primary)", fontSize: "1.35rem" }}>{currentStep.title}</h2><p style={{ margin: 0, color: "var(--text-secondary)", lineHeight: 1.55 }}>{currentStep.description}</p><p className="font-mono-tech" style={{ margin: "12px 0 0", color: "var(--glow-crimson)", fontSize: "0.78rem" }}>ACTIVE BOTTLENECK: {currentStep.activeBottleneck || "None"}</p></div>}
         </div>
-        {currentStep ? (
-          <div style={{ marginTop: 18 }}>
-            <div className="font-mono-tech" style={{ color: "var(--glow-amber, #f5b942)", fontSize: "0.75rem" }}>{currentStep.phaseName} · {currentStep.timeLabel}</div>
-            <h2 style={{ margin: "6px 0", color: "var(--text-primary, #fff)", fontSize: "1.35rem" }}>{currentStep.title}</h2>
-            <p style={{ margin: 0, color: "var(--text-secondary, #cbd5e1)", lineHeight: 1.55 }}>{currentStep.description}</p>
-            <p className="font-mono-tech" style={{ margin: "12px 0 0", color: "var(--glow-crimson, #ff4d6d)", fontSize: "0.78rem" }}>ACTIVE BOTTLENECK: {currentStep.activeBottleneck || "None"}</p>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <span className="font-mono-tech rounded border border-white/10 bg-white/5 px-3 py-1 text-xs tracking-widest text-white/70">STEP {currentStepIndex + 1} / 6</span>
+          <div className="flex flex-row items-center gap-4">
+            <button type="button" onClick={handlePrev} disabled={currentStepIndex === 0} className="font-mono-tech bg-transparent text-white/70 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-35">&lt; Prev</button>
+            <button type="button" onClick={() => setIsPlaying((playing) => !playing)} className="flex items-center gap-2 rounded-md bg-emerald-500 px-4 py-2 font-semibold text-white transition hover:bg-emerald-400">{isPlaying ? "❚❚ Pause" : "▶ Auto Play"}</button>
+            <button type="button" onClick={handleNext} disabled={currentStepIndex === 5} className="rounded-md bg-cyan-600 px-4 py-2 font-semibold text-white transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-35">Next Event &gt;</button>
           </div>
-        ) : <p style={{ margin: "18px 0 0", color: "var(--text-muted, #94a3b8)" }}>Connecting to the simulation controller…</p>}
-      </div>
-
-      {advice && (
-        <div style={{ border: "2px solid var(--glow-mint, #32f5a0)", borderRadius: 8, padding: 20, background: "rgba(14, 72, 46, .18)", marginBottom: 18 }}>
-          <div className="font-mono-tech" style={{ color: "var(--glow-mint, #32f5a0)", fontWeight: 800, fontSize: "0.75rem", letterSpacing: "0.1em" }}>GEMINI TRIAGE RESOLUTION</div>
-          <h2 style={{ margin: "8px 0", color: "var(--text-primary, #fff)", fontSize: "1.2rem" }}>{advice.summary}</h2>
-          <div className="font-mono-tech" style={{ color: "var(--glow-mint, #32f5a0)", fontWeight: 800 }}>ACTION: {advice.action}</div>
-          <p style={{ margin: "10px 0 0", color: "var(--text-secondary, #cbd5e1)", lineHeight: 1.55 }}>{advice.rationale}</p>
-        </div>
-      )}
-
-      <div>
-        <div className="font-mono-tech glow-text-cyan" style={{ fontSize: "0.78rem", fontWeight: 800, letterSpacing: "0.1em", marginBottom: 12 }}>DYNAMIC PILOT GRID</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
-          {pilotCards.map(({ train, advisory, trainUpdate }) => <PilotAdvisoryCard key={`${currentStep.step}-${train.id}`} train={train} trainUpdate={trainUpdate} advisory={advisory} />)}
         </div>
       </div>
+      {advice && <div style={{ border: "2px solid var(--glow-mint)", borderRadius: 8, padding: 20, background: "rgba(14,72,46,.18)", marginBottom: 18 }}><div className="font-mono-tech" style={{ color: "var(--glow-mint)", fontWeight: 800, fontSize: "0.75rem", letterSpacing: "0.1em" }}>GEMINI TRIAGE RESOLUTION</div><h2 style={{ margin: "8px 0", color: "var(--text-primary)", fontSize: "1.2rem" }}>{advice.summary}</h2><div className="font-mono-tech" style={{ color: "var(--glow-mint)", fontWeight: 800 }}>ACTION: {advice.action}</div><p style={{ margin: "10px 0 0", color: "var(--text-secondary)", lineHeight: 1.55 }}>{advice.rationale}</p></div>}
+      <div><div className="font-mono-tech glow-text-cyan" style={{ fontSize: "0.78rem", fontWeight: 800, letterSpacing: "0.1em", marginBottom: 12 }}>DYNAMIC PILOT GRID</div><div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(480px, 1fr))", gap: 16 }}>{pilotCards.map(({ train, advisory, trainUpdate }) => <DemoPilotHUD key={currentStep.step + "-" + train.id} train={train} advisory={advisory} trainUpdate={trainUpdate} />)}</div></div>
     </section>
   );
 }

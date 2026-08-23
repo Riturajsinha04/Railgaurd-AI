@@ -2,20 +2,13 @@ import React, { useState, useEffect, useRef } from "react";
 import socket from "../socket.js";
 
 export default function TTPage() {
-  const [seats, setSeats] = useState({
-    A1: "empty", A2: "empty", A3: "claimed", A4: "sos",
-    B1: "empty", B2: "empty", B3: "empty", B4: "empty",
-    C1: "empty", C2: "empty", C3: "empty", C4: "empty"
-  });
+  const [seats, setSeats] = useState(null);
 
-  const [seatMeta, setSeatMeta] = useState({
-    A3: { passengerName: "Vikram Malhotra", pnr: "1234567890" },
-    A4: { passengerName: "Ananya Roy", pnr: "12345" }
-  });
+  const [seatMeta, setSeatMeta] = useState({});
   const [passengerManifest, setPassengerManifest] = useState({});
 
   const [animatingSeats, setAnimatingSeats] = useState({});
-  const prevSeatsRef = useRef(seats);
+  const prevSeatsRef = useRef({});
 
   function triggerFlapAnimation(seatId) {
     setAnimatingSeats((prev) => ({ ...prev, [seatId]: true }));
@@ -29,7 +22,8 @@ export default function TTPage() {
       if (fullState && fullState.seats) {
         Object.keys(fullState.seats).forEach((id) => {
           const currentStatus = typeof fullState.seats[id] === "object" ? fullState.seats[id]?.status : fullState.seats[id];
-          const prevStatus = typeof prevSeatsRef.current[id] === "object" ? prevSeatsRef.current[id]?.status : prevSeatsRef.current[id];
+          const previousSeat = prevSeatsRef.current[id];
+          const prevStatus = typeof previousSeat === "object" ? previousSeat?.status : previousSeat;
           if (currentStatus !== prevStatus) {
             triggerFlapAnimation(id);
           }
@@ -53,13 +47,14 @@ export default function TTPage() {
       }
       const { seatId, status, passengerName, pnr, foodOrder } = update;
 
-      const prevStatus = typeof prevSeatsRef.current[seatId] === "object" ? prevSeatsRef.current[seatId]?.status : prevSeatsRef.current[seatId];
+      const previousSeat = prevSeatsRef.current[seatId];
+      const prevStatus = typeof previousSeat === "object" ? previousSeat?.status : previousSeat;
       if (prevStatus !== status) {
         triggerFlapAnimation(seatId);
       }
 
       setSeats((prev) => {
-        const next = { ...prev, [seatId]: status };
+        const next = { ...(prev || {}), [seatId]: status };
         prevSeatsRef.current = next;
         return next;
       });
@@ -95,6 +90,16 @@ export default function TTPage() {
       socket.off("connect", requestInitialState);
     };
   }, []);
+
+  if (!seats || Object.keys(seats).length === 0) {
+    return (
+      <div className="tt-container">
+        <div className="glass-panel font-mono-tech" style={{ padding: 28 }}>
+          LOADING LIVE PNR MATRIX…
+        </div>
+      </div>
+    );
+  }
 
   const manifestEntries = Object.entries(passengerManifest).sort(([, a], [, b]) => {
     const coachOrder = { S1: 1, S2: 2, B1: 3 };
@@ -164,7 +169,7 @@ export default function TTPage() {
 
             return (
               <div
-                key={pnr}
+                key={seatId}
                 id={`seat-${passenger.coach}-${seatId}`}
                 className={`split-flap-spatial-card status-${status} ${isAnimating ? "flap-animating" : ""}`}
               >

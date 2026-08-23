@@ -1,41 +1,12 @@
-import React, { useState } from "react";
+import React from "react";
 import TrainScroll from "../components/TrainScroll.jsx";
-import { Cpu, Shield, Radio, Activity, Zap, CheckCircle2, AlertTriangle } from "lucide-react";
-import { API_URL } from "../config.js";
+import { Cpu, Shield, Radio } from "lucide-react";
 
 /**
  * LandingPage — Master Cinematic RailGuard Scrollytelling Experience
  * Combines 240-frame hardware-rendered train canvas with live telemetry docks.
  */
 export default function LandingPage({ telemetry }) {
-  const [testSimulating, setTestSimulating] = useState(false);
-  const [simMessage, setSimMessage] = useState("");
-
-  async function triggerSimulatedHardware(signal, zone) {
-    setTestSimulating(true);
-    setSimMessage(`Transmitting ${signal} aspect over 433MHz LoRa Mesh...`);
-    try {
-      const res = await fetch(`${API_URL}/api/telemetry`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          signalState: signal,
-          signal,
-          speed: signal === "RED" ? 0 : 78,
-          sector: zone || "100KM NORTH BLOCK",
-          visibility: "< 35m"
-        })
-      });
-      if (res.ok) {
-        setSimMessage(`✓ LoRa Broadcast Verified: Aspect ${signal} active in ${zone || "100KM NORTH BLOCK"}`);
-      }
-    } catch (err) {
-      setSimMessage("⚠️ Simulation broadcast: Local fallback mode active.");
-    } finally {
-      setTimeout(() => setTestSimulating(false), 3200);
-    }
-  }
-
   return (
     <div className="landing-page">
       {/* 1. Ultra-Luxurious Sticky Scrollytelling Sequence */}
@@ -90,67 +61,6 @@ export default function LandingPage({ telemetry }) {
           </div>
         </section>
 
-        {/* Live Hardware Injector Dock */}
-        <section className="glass-panel" style={{ padding: 32 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
-            <div>
-              <span className="font-mono-tech glow-text-mint" style={{ fontSize: "0.75rem", letterSpacing: "0.08em", display: "block", marginBottom: 4 }}>
-                ⚡ LIVE HARDWARE SENSOR SIMULATOR [HACKATHON DEMO DOCK]
-              </span>
-              <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem", maxWidth: 640 }}>
-                Inject synthetic trackside sensor telemetry to trigger instant multi-view synchronization across Pilot HUD, OCC Arbitrator, and Conductor views:
-              </p>
-            </div>
-            <span className="status-badge-spatial claimed font-mono-tech">
-              HARDWARE INJECTOR READY
-            </span>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
-            <button
-              type="button"
-              disabled={testSimulating}
-              onClick={() => triggerSimulatedHardware("RED", "100KM NORTH BLOCK")}
-              className="btn-spatial btn-spatial-crimson"
-              style={{ padding: 16 }}
-            >
-              <AlertTriangle style={{ width: 18, height: 18 }} />
-              <span>INJECT DANGER SIGNAL (RED // EMERGENCY BRAKE)</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={testSimulating}
-              onClick={() => triggerSimulatedHardware("GREEN", "100KM NORTH BLOCK")}
-              className="btn-spatial btn-spatial-mint"
-              style={{ padding: 16 }}
-            >
-              <CheckCircle2 style={{ width: 18, height: 18 }} />
-              <span>INJECT LINE CLEAR (GREEN // PROCEED)</span>
-            </button>
-          </div>
-
-          {simMessage && (
-            <div
-              className="font-mono-tech"
-              style={{
-                marginTop: 18,
-                padding: "12px 16px",
-                borderRadius: 8,
-                background: "rgba(250, 237, 38, 0.08)",
-                border: "1px solid rgba(250, 237, 38, 0.30)",
-                color: "var(--glow-mint)",
-                fontSize: "0.8rem",
-                display: "flex",
-                alignItems: "center",
-                gap: 8
-              }}
-            >
-              <Activity style={{ width: 16, height: 16 }} />
-              <span>{simMessage}</span>
-            </div>
-          )}
-        </section>
       </div>
     </div>
   );

@@ -34,13 +34,23 @@ export default function TelemetryHUD() {
         }));
       }
     }
+    function handleGlobalTelemetry({ aspect, speed }) {
+      setTelemetryState((prev) => ({
+        ...prev,
+        signalState: aspect,
+        signal: aspect,
+        speed
+      }));
+    }
 
     socket.on("state_update", handleState);
     socket.on("telemetry_update", handleTelemetry);
+    socket.on("global_telemetry", handleGlobalTelemetry);
 
     return () => {
       socket.off("state_update", handleState);
       socket.off("telemetry_update", handleTelemetry);
+      socket.off("global_telemetry", handleGlobalTelemetry);
     };
   }, []);
 
@@ -71,7 +81,7 @@ export default function TelemetryHUD() {
                 fontWeight: 700
               }}
             >
-              ASPECT: {isRed ? "RED // EMERGENCY BRAKE" : "GREEN // LINE CLEAR"}
+              ASPECT: {telemetryState.signalState}
             </span>
           </div>
 
@@ -79,7 +89,7 @@ export default function TelemetryHUD() {
           <div className="hud-telemetry-pill">
             <span className="font-mono-tech" style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
               SPEED: <strong style={{ color: isRed ? "var(--glow-crimson)" : "var(--glow-cyan)" }}>
-                {isRed ? "0 KM/H" : `${telemetryState.speed || 78} KM/H`}
+                {`${telemetryState.speed ?? 75} KM/H`}
               </strong>
             </span>
           </div>
@@ -87,14 +97,7 @@ export default function TelemetryHUD() {
           {/* Optical Visibility Pill */}
           <div className="hud-telemetry-pill hide-mobile">
             <span className="font-mono-tech" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              VISIBILITY: <span style={{ color: "var(--glow-amber)" }}>{telemetryState.visibility || "< 45m"} [DENSE FOG]</span>
-            </span>
-          </div>
-
-          {/* Sector Pill */}
-          <div className="hud-telemetry-pill hide-mobile">
-            <span className="font-mono-tech" style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-              BLOCK: <span style={{ color: "var(--text-primary)" }}>{telemetryState.sector || "100KM NORTH BLOCK"}</span>
+              VISIBILITY: <span style={{ color: "var(--glow-amber)" }}>&lt; 45m [DENSE FOG]</span>
             </span>
           </div>
         </div>
